@@ -1,6 +1,7 @@
 import { api } from './api.js';
+import { watchUpdates } from './liveRefresh.js';
 
-export async function mountOverview(root, user, escapeHtml, onSessionExpired) {
+export function mountOverview(root, user, escapeHtml, onSessionExpired) {
   const donor = user.role === 'donor';
   const admin = user.role === 'admin';
   let actions;
@@ -181,59 +182,67 @@ export async function mountOverview(root, user, escapeHtml, onSessionExpired) {
       }
     ];
   }
-  try {
-    let results;
-    if (admin) {
-      const stats = await api('/admin/stats');
-      results = [];
-      for (const item of definitions) {
-        results.push({ status: 'fulfilled', value: stats[item.key] });
-      }
-    } else {
-      // Keep the calls parallel and show the other cards if one request fails.
-      const requests = [];
-      for (const item of definitions) {
-        requests.push(item.read());
-      }
-      results = await Promise.allSettled(requests);
-    }
-    if (!root.isConnected) {
-      return;
-    }
-    if (
-      results.some(
-        (result) => result.status === 'rejected' && result.reason.status === 401
-      )
-    ) {
-      onSessionExpired();
-      return;
-    }
-    tasks.innerHTML = definitions
-      .map((item, index) => {
-        const result = results[index];
-        const loaded = result.status === 'fulfilled';
-        let value;
-        if (loaded) {
-          if (item.display) {
-            value = item.display(result.value);
-          } else {
-            value = Number(result.value).toLocaleString();
-          }
-        } else {
-          value = 'Unavailable';
+  let fetching = false;
+  async function load() {
+    fetching = true;
+    try {
+      let results;
+      if (admin) {
+        const stats = await api('/admin/stats');
+        results = [];
+        for (const item of definitions) {
+          results.push({ status: 'fulfilled', value: stats[item.key] });
         }
-        return `<a class="task-card" href="#/${item.route}"><span>${item.label}</span><strong>${escapeHtml(value)}</strong>
+      } else {
+        // Keep the calls parallel and show the other cards if one request fails.
+        const requests = [];
+        for (const item of definitions) {
+          requests.push(item.read());
+        }
+        results = await Promise.allSettled(requests);
+      }
+      if (!root.isConnected) {
+        return;
+      }
+      if (
+        results.some(
+          (result) => result.status === 'rejected' && result.reason.status === 401
+        )
+      ) {
+        onSessionExpired();
+        return;
+      }
+      tasks.innerHTML = definitions
+        .map((item, index) => {
+          const result = results[index];
+          const loaded = result.status === 'fulfilled';
+          let value;
+          if (loaded) {
+            if (item.display) {
+              value = item.display(result.value);
+            } else {
+              value = Number(result.value).toLocaleString();
+            }
+          } else {
+            value = 'Unavailable';
+          }
+          return `<a class="task-card" href="#/${item.route}"><span>${item.label}</span><strong>${escapeHtml(value)}</strong>
         <small>${escapeHtml(loaded ? item.detail : result.reason.message)}</small><span class="task-arrow" aria-hidden="true">↗</span></a>`;
-      })
-      .join('');
-  } catch (error) {
-    if (!root.isConnected) {
-      return;
-    }
-    if (error.status === 401) {
-      onSessionExpired();
-    } else {
-      tasks.innerHTML = `<p class="empty" role="alert">${escapeHtml(error.message)}</p>`;
+        })
+        .join('');
+    } catch (error) {
+      if (!root.isConnected) {
+        return;
+      }
+      if (error.status === 401) {
+        onSessionExpired();
+      } else {
+        tasks.innerHTML = `<p class="empty" role="alert">${escapeHtml(error.message)}</p>`;
+      }
+    } finally {
+      fetching = false;
     }
   }
+  load();
+  return watchUpdates(root, load, () => fetching);
 }

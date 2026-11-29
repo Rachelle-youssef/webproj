@@ -1,0 +1,65 @@
+.email-settings .card {
+  padding: 24px;
+}
+.email-verification {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.email-verification p {
+  font-size: 13px;
+  margin: 5px 0 0;
+  max-width: 600px;
+}
+.email-check {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  margin: 18px 0;
+  cursor: pointer;
+}
+.email-check input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  margin-top: 3px;
+  flex: 0 0 18px;
+  accent-color: var(--blood);
+}
+.email-check b,
+.email-check small {
+  display: block;
+}
+.email-check small {
+  color: var(--mute);
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.email-settings [data-email-feedback] {
+  margin-bottom: 0;
+}
+.email-auth {
+  margin: 36px auto;
+}
+.email-auth [data-email-auth-message] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .email-verification {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .email-settings .card {
+    padding: 18px;
+  }
+  .email-auth {
+    margin: 24px auto;
+  }
+}

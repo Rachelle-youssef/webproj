@@ -67,6 +67,19 @@ async function unreadCount(userId) {
   return row;
 }
 
+async function liveSnapshot(userId) {
+  const [row] = await db.query(
+    `SELECT COUNT(*) AS total, COALESCE(MAX(id), 0) AS latest,
+    COALESCE(SUM(is_read = FALSE), 0) AS count FROM notifications WHERE user_id = ?`,
+    [userId]
+  );
+  return {
+    count: Number(row.count),
+    latest: Number(row.latest),
+    total: Number(row.total)
+  };
+}
+
 async function markRead(userId, id) {
   const [row] = await db.query(
     'SELECT id FROM notifications WHERE id = ? AND user_id = ?',
@@ -96,6 +109,7 @@ module.exports = {
   createForRole,
   list,
   unreadCount,
+  liveSnapshot,
   markRead,
   readAll
 };

@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates, hasDraft } from './liveRefresh.js';
 import { mountLocationPicker, openLocationEditor } from './locationPicker.js';
 
 export function mountRequester(
@@ -61,6 +62,9 @@ export function mountRequester(
     medicine: 'No medicine requests on this page.'
   };
   let busy = false;
+  let disposed = false;
+  const loading = new Set();
+  const versions = { blood: 0, catalog: 0, medicine: 0 };
   let disposeEditor = () => {};
   const pickerContainer = root.querySelector('[data-hospital-picker]');
   const picker = pickerContainer
@@ -114,9 +118,11 @@ export function mountRequester(
     output.hidden = false;
     output.classList.toggle('donor-error', error);
   }
-  async function load(section) {
+  async function load(section, quiet = false) {
+    const version = ++versions[section];
+    loading.add(section);
     const list = root.querySelector(`[data-list="${section}"]`);
-    list.innerHTML = '<p role="status">Loading…</p>';
+    if (!quiet) list.innerHTML = '<p role="status">Loading…</p>';
     try {
       const { data, meta } = await api(
         paths[section] + '&limit=10&page=' + pages[section],
@@ -124,15 +130,16 @@ export function mountRequester(
           includeMeta: true
         }
       );
-      if (!root.isConnected) {
+      if (disposed || !root.isConnected || version !== versions[section]) {
         return;
       }
+      if (quiet && (busy || hasDraft(list))) return false;
       if (section === 'blood') {
         bloodRows = data;
       }
       if (data.length === 0 && pages[section] > meta.pages) {
         pages[section] = meta.pages;
-        return load(section);
+        return load(section, quiet);
       }
       const controls =
         meta.pages > 1
@@ -142,19 +149,24 @@ export function mountRequester(
         ${meta.page < meta.pages ? `<button class="btn ghost sm" data-section="${section}" data-page="${meta.page + 1}">Next</button>` : ''}
       </div>`
           : '';
-      list.innerHTML =
+      const markup =
         (data.map(renderRow[section]).join('') ||
           `<p class="empty">${empty[section]}</p>`) + controls;
+      if (list.innerHTML !== markup) list.innerHTML = markup;
     } catch (err) {
-      if (!root.isConnected) {
+      if (disposed || !root.isConnected || version !== versions[section]) {
         return;
       }
       if (err.status === 401) {
         onSessionExpired();
+      } else if (quiet) {
+        return false;
       } else {
         list.innerHTML = `<p class="empty" role="alert">${escapeHtml(err.message)}</p>
         <button class="btn ghost sm" data-section="${section}" data-page="${pages[section]}">Retry</button>`;
       }
+    } finally {
+      if (version === versions[section]) loading.delete(section);
     }
   }
   async function change(button, section, operation) {
@@ -275,8 +287,18 @@ export function mountRequester(
   } else {
     sections = ['catalog', 'medicine'];
   }
-  sections.forEach(load);
+  sections.forEach((name) => load(name));
+  const stopLive = sections.map((name) =>
+    watchUpdates(
+      root,
+      () => load(name, true),
+      () =>
+        busy || loading.has(name) || hasDraft(root.querySelector(`[data-list="${name}"]`))
+    )
+  );
   return () => {
+    disposed = true;
+    stopLive.forEach((stop) => stop());
     picker?.dispose();
     disposeEditor();
   };

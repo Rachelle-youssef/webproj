@@ -336,3 +336,50 @@ INSERT INTO blood_stock (blood_type_id) SELECT id FROM blood_types;
 
 INSERT INTO medicine_categories (name) VALUES
   ('General'), ('Pain relief'), ('Antibiotics'), ('Chronic care'), ('Vitamins'), ('First aid'), ('Other');
+
+
+-- Additive email upgrade: existing users and donation records are preserved.
+CREATE TABLE IF NOT EXISTS email_preferences (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  verified_at DATETIME NULL,
+  notifications BOOLEAN NOT NULL DEFAULT FALSE,
+  urgent_alerts BOOLEAN NOT NULL DEFAULT FALSE,
+  notifications_since_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  urgent_since_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  CONSTRAINT fk_email_preferences_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS email_tokens (
+  token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  purpose ENUM('verify','reset') NOT NULL,
+  session_version INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  INDEX idx_email_tokens_user (user_id, purpose),
+  INDEX idx_email_tokens_expiry (expires_at),
+  CONSTRAINT fk_email_tokens_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS email_outbox (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  notification_id INT UNSIGNED NULL,
+  token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  kind ENUM('verify','reset','notification') NOT NULL,
+  recipient VARCHAR(254) NOT NULL,
+  subject VARCHAR(200) NOT NULL,
+  text_body TEXT NOT NULL,
+  html_body TEXT NOT NULL,
+  status ENUM('pending','processing','sent','previewed','failed','cancelled') NOT NULL DEFAULT 'pending',
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  next_attempt_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  locked_at DATETIME NULL,
+  last_error VARCHAR(200) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at DATETIME NULL,
+  UNIQUE KEY uq_email_outbox_notification (notification_id),
+  INDEX idx_email_outbox_due (status, next_attempt_at),
+  CONSTRAINT fk_email_outbox_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_email_outbox_notification FOREIGN KEY (notification_id) REFERENCES notifications(id) ON DELETE SET NULL
+) ENGINE=InnoDB;

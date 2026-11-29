@@ -1,4 +1,6 @@
 import { api } from './api.js';
+import { watchUpdates } from './liveRefresh.js';
+import { mountEmailPreferences } from './emailPreferences.js';
 import { mountLocationPicker } from './locationPicker.js';
 import { passwordField, resetPasswordVisibility } from './passwordFields.js';
 
@@ -141,6 +143,7 @@ export function mountProfile(
 `;
 
   const content = root.querySelector('[data-profile-content]');
+  const disposeEmail = mountEmailPreferences(content, onSessionExpired);
   const loading = root.querySelector('[data-profile-load]');
   const form = root.querySelector('[data-profile-form]');
   const passwordForm = root.querySelector('[data-password-form]');
@@ -152,12 +155,24 @@ export function mountProfile(
   let locationPicker;
   let busy = false;
   let disposed = false;
+  let savedForm;
+  const formValues = () =>
+    JSON.stringify(
+      [...form.querySelectorAll('input, select, textarea')].map((field) => [
+        field.name,
+        field.type === 'checkbox' ? field.checked : field.value
+      ])
+    );
 
   function setBusy(value, action = '') {
     busy = value;
-    root.querySelectorAll('input, button').forEach((control) => {
-      control.disabled = value;
-    });
+    root
+      .querySelectorAll(
+        '[data-profile-form] input, [data-profile-form] button, [data-password-form] input, [data-password-form] button, [data-password-open]'
+      )
+      .forEach((control) => {
+        control.disabled = value;
+      });
     form.setAttribute('aria-busy', String(value && action === 'profile'));
     passwordForm.setAttribute('aria-busy', String(value && action === 'password'));
     save.textContent = value && action === 'profile' ? 'Saving…' : 'Save changes';
@@ -224,6 +239,7 @@ export function mountProfile(
       true
     );
     form.elements.is_available.checked = updated.donor?.is_available === true;
+    savedForm = formValues();
     clearValidation(form);
   }
 
@@ -402,7 +418,7 @@ export function mountProfile(
 
   function input(event) {
     const targetForm = event.target.closest('form');
-    if (!targetForm) {
+    if (!targetForm || (targetForm !== form && targetForm !== passwordForm)) {
       return;
     }
     clearValidation(targetForm);
@@ -441,18 +457,29 @@ export function mountProfile(
     }
   }
 
-  async function load() {
-    setBusy(true);
+  function editingProfile() {
+    return (
+      busy ||
+      !profile ||
+      formValues() !== savedForm ||
+      !passwordForm.hidden ||
+      form.contains(document.activeElement)
+    );
+  }
+  async function load(quiet = false) {
+    if (!quiet) setBusy(true);
     try {
       const updated = await api('/auth/me');
       if (disposed) {
         return;
       }
+      if (quiet && editingProfile()) return false;
+      if (quiet && JSON.stringify(updated) === JSON.stringify(profile)) return;
       fillProfile(updated);
       onProfileSaved(updated);
       content.hidden = false;
       loading.hidden = true;
-      setBusy(false);
+      if (!quiet) setBusy(false);
     } catch (error) {
       if (disposed) {
         return;
@@ -461,6 +488,7 @@ export function mountProfile(
         onSessionExpired();
         return;
       }
+      if (quiet) return false;
       loading.innerHTML = `<span role="alert">${escapeHtml(error.message)} Use the refresh icon above to load your account again.</span>`;
     }
   }
@@ -470,8 +498,11 @@ export function mountProfile(
   root.addEventListener('invalid', invalid, true);
   root.addEventListener('click', click);
   load();
+  const stopLive = watchUpdates(root, () => load(true), editingProfile);
   return () => {
+    stopLive();
     disposed = true;
+    disposeEmail();
     locationPicker?.dispose();
     passwordForm.reset();
     form.removeEventListener('submit', saveProfile);

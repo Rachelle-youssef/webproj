@@ -22,6 +22,13 @@ const securityHeaders = helmet({
   contentSecurityPolicy: {
     directives: {
       upgradeInsecureRequests: config.isProduction ? [] : null,
+      connectSrc: [
+        "'self'",
+        (req) => {
+          const origin = new URL(`http://${req.headers.host}`).origin;
+          return origin.replace(/^http:/, config.isProduction ? 'wss:' : 'ws:');
+        }
+      ],
       imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org']
     }
   }

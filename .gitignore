@@ -1,6 +1,13 @@
 node_modules/
 .env
+.env.*
+!.env.example
 *.log
 coverage/
 .DS_Store
 Thumbs.db
+
+# Private email previews contain single-use account links.
+.mail-preview/
+
+.mail-preview-test/

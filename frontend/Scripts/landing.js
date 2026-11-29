@@ -136,3 +136,13 @@ export function landing(stats, user) {
     <div class="home-signoff"><span>MADE FOR CONNECTION. BUILT FOR LEBANON.</span><span>LifeLink <span aria-hidden="true">↗</span></span></div>
   </div>`;
 }
+
+export function refreshHome(root, stats) {
+  const impact = document.createElement('div');
+  impact.innerHTML = impactStats(stats);
+  const current = root.querySelectorAll('.home-impact-item');
+  [...impact.children].forEach((item, index) => current[index]?.replaceWith(item));
+  root.querySelector('.home-impact-unavailable')?.remove();
+  const stock = root.querySelector('.home-stock-grid, .home-unavailable');
+  if (stock) stock.outerHTML = stockCards(stats.stock);
+}

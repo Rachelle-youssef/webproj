@@ -1,5 +1,9 @@
 # LifeLink - step 5: blood and medicine donation platform
 
+**WebSocket review update:** Native WebSockets now update saved request statuses, donor and admin queues, medicines, stock, map pins, summaries, the feed and notifications automatically while preserving drafts. Start with [WEBSOCKET-GUIDE.md](WEBSOCKET-GUIDE.md). Preserve your private `.env`, run `npm ci` in `backend/`, then `npm start`. The email guide still applies. No changes were pushed to GitHub.
+
+**Email upgrade — November 28, 2026:** Nodemailer verification, password recovery and optional notification emails are included. Start with [EMAIL-GUIDE.md](EMAIL-GUIDE.md). Existing installations must run `npm ci` and `npm run db:migrate:email` in `backend/` before starting. Default delivery is private local preview; real emails require your SMTP settings. This instruction supersedes older update sections below.
+
 Web Programming I final project, built with the 3-tier architecture taught in the course:
 **client (browser) → PL (Presentation layer) → BLL (Business logic layer) → DAL (Data access layer) → MySQL**.
 

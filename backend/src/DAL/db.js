@@ -4,6 +4,12 @@
 
 const mysql = require('mysql2/promise');
 const config = require('../config');
+const liveChanges = require('../shared/liveChanges');
+const changedTransactions = new WeakSet();
+const notificationTransactions = new WeakSet();
+// Session persistence and the email worker must not repeatedly refresh the website.
+const LIVE_TABLES =
+  /^(?:INSERT(?:\s+IGNORE)?\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(users|donor_profiles|blood_requests|blood_donations|blood_stock|blood_stock_movements|medicine_calls|medicines|medicine_requests|audit_logs)\b/i;
 const {
   ConflictError,
   ValidationError,
@@ -89,6 +95,19 @@ function translate(err) {
 async function query(sql, params = [], conn = pool) {
   try {
     const [rows] = await conn.execute(sql, params);
+    if (rows.affectedRows > 0 && LIVE_TABLES.test(sql.trim())) {
+      if (conn === pool) liveChanges.changed();
+      else changedTransactions.add(conn);
+    }
+    if (
+      rows.affectedRows > 0 &&
+      /^(?:INSERT(?:\s+IGNORE)?\s+INTO|UPDATE|DELETE\s+FROM)\s+notifications\b/i.test(
+        sql.trim()
+      )
+    ) {
+      if (conn === pool) liveChanges.wake();
+      else notificationTransactions.add(conn);
+    }
     return rows;
   } catch (err) {
     throw translate(err);
@@ -105,11 +124,15 @@ async function transaction(work) {
     await conn.beginTransaction();
     const result = await work(conn);
     await conn.commit();
+    if (changedTransactions.has(conn)) liveChanges.changed();
+    else if (notificationTransactions.has(conn)) liveChanges.wake();
     return result;
   } catch (err) {
     await conn.rollback();
     throw err;
   } finally {
+    changedTransactions.delete(conn);
+    notificationTransactions.delete(conn);
     conn.release();
   }
 }

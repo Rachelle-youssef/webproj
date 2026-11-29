@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates } from './liveRefresh.js';
 
 // A label identifies a batch. Always load its current record from the API.
 function readLabel(value) {
@@ -78,6 +79,7 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
   let timer = null;
   let operation = 0;
   let decoder = null;
+  let currentBatch = null;
 
   function message(text, error = false) {
     if (disposed) {
@@ -112,6 +114,7 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
   }
 
   function beginOperation(text) {
+    currentBatch = null;
     stopCamera();
     result.hidden = true;
     result.replaceChildren();
@@ -145,7 +148,8 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
     });
   }
 
-  function showBatch(batch, label) {
+  function showBatch(batch, label, quiet = false) {
+    currentBatch = { id: batch.id, label };
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Beirut',
       year: 'numeric',
@@ -188,22 +192,23 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
       <p class="mute">${label ? (mismatch ? 'Label and record differ.' : 'Label number and expiry match this record.') : 'No QR label was checked.'} Expiry is checked against today in Lebanon. Availability is checked again when recording a medicine handoff.</p>
       <div class="scan-actions"><a class="btn ghost" href="#/admin-inventory">Medicine inventory</a><a class="btn" href="#/admin-medicines">Medicine review</a></div>`;
     result.hidden = false;
-    result.scrollIntoView({
-      block: 'start',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'instant'
-        : 'smooth'
-    });
+    if (!quiet)
+      result.scrollIntoView({
+        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth'
+      });
   }
 
-  async function lookup(id, label, request) {
+  async function lookup(id, label, request, quiet = false) {
     try {
       const batch = await api('/medicines/' + id);
       if (disposed || request !== operation) {
         return;
       }
-      showBatch(batch, label);
-      message('Batch loaded. Check its current details below.');
+      showBatch(batch, label, quiet);
+      if (!quiet) message('Batch loaded. Check its current details below.');
     } catch (error) {
       if (disposed || request !== operation) {
         return;
@@ -379,7 +384,16 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
   manualForm.addEventListener('submit', submitManual);
   document.addEventListener('visibilitychange', pauseWhenHidden);
   window.addEventListener('pagehide', stopByUser);
+  const stopLive = watchUpdates(
+    root,
+    async () => {
+      if (currentBatch && !result.hidden)
+        await lookup(currentBatch.id, currentBatch.label, operation, true);
+    },
+    () => Boolean(stream) || start.disabled
+  );
   return () => {
+    stopLive();
     disposed = true;
     operation++;
     stopCamera();

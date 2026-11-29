@@ -15,6 +15,9 @@ const CSRF = {
 
 // Data tables, children before parents. Reference data (roles, blood types...) is kept.
 const DATA_TABLES = [
+  'email_outbox',
+  'email_tokens',
+  'email_preferences',
   'sessions',
   'audit_logs',
   'notifications',

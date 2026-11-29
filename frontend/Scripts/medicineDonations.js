@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates } from './liveRefresh.js';
 
 export function mountMedicineDonations(root, escapeHtml, onSessionExpired) {
   root.innerHTML = `<header class="donor-heading"><div class="eyebrow">Donor dashboard</div>
@@ -248,4 +249,9 @@ export function mountMedicineDonations(root, escapeHtml, onSessionExpired) {
   loadCategories();
   loadHistory();
   loadAppeals();
+  return watchUpdates(
+    root,
+    () => Promise.all([loadHistory(), loadAppeals()]),
+    () => submitting || loading || loadingAppeals
+  );
 }

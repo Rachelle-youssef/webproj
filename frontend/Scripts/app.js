@@ -1,8 +1,11 @@
 // Frontend entry point. It reads the session, chooses a page and connects the forms.
 import { api } from './api.js';
+import { mountEmailAuth } from './emailAuth.js';
+import { createLiveUpdates } from './live.js';
+import { watchUpdates } from './liveRefresh.js';
 import { installFeedback } from './feedback.js';
 import { mountLocationPicker } from './locationPicker.js';
-import { landing } from './landing.js';
+import { landing, refreshHome } from './landing.js';
 import { mountHeroScene } from './heroScene.js';
 import { mountDonor } from './donor.js';
 import { mountRequester } from './requester.js';
@@ -47,6 +50,9 @@ const routes = [
   'home',
   'login',
   'register',
+  'forgot-password',
+  'reset-password',
+  'verify-email',
   'account',
   'overview',
   'map',
@@ -78,10 +84,45 @@ let unreadCount = null;
 let unreadUserId = null;
 let unreadRequest = 0;
 let passwordUpdatePending = false;
+const liveUpdates = createLiveUpdates(
+  (message) => {
+    if (!user || passwordUpdatePending) return;
+    updateUnreadCount(message.count);
+    window.dispatchEvent(new Event('lifelink:notifications-changed'));
+  },
+  async () => {
+    const previousOwner = user?.id;
+    try {
+      // Another tab may have renewed the shared cookie. Recheck before logging out.
+      const current = await api('/auth/me');
+      if (user?.id !== previousOwner) return;
+      user = current;
+      if (current.id === previousOwner) liveUpdates.sync(current.id);
+      else {
+        unreadCount = null;
+        go('overview');
+      }
+    } catch (error) {
+      if (user?.id !== previousOwner) return;
+      if (error.status === 401) {
+        user = null;
+        unreadCount = null;
+        startupError = 'Your session ended. Log in again to continue.';
+        go('login');
+      } else {
+        setTimeout(() => {
+          if (user?.id === previousOwner) liveUpdates.sync(previousOwner);
+        }, 3000);
+      }
+    }
+  },
+  () => window.dispatchEvent(new Event('lifelink:data-changed'))
+);
 
 function setPasswordUpdatePending(value) {
   // The password endpoint renews the session cookie. Avoid stale count checks during renewal.
   passwordUpdatePending = value;
+  liveUpdates.pause(value);
   unreadRequest++;
   const logout = getElement('[data-act="logout"]');
   if (logout) {
@@ -170,7 +211,7 @@ function loginForm() {
   return `<p class="eyebrow auth-kicker">Welcome back</p><h2>Log in</h2><p class="auth-intro">A little care starts with a connection.</p><form class="card" data-form="login">
       ${field('Email', 'email', 'type="email" autocomplete="username" required')}
       ${passwordField('Password', 'password', 'autocomplete="current-password" required maxlength="128"')}
-      <button class="btn">Log in</button><a class="btn ghost" href="#/register">Create an account</a>
+      <button class="btn">Log in</button><a href="#/forgot-password" class="email-forgot-link">Forgot password?</a><a class="btn ghost" href="#/register">Create an account</a>
       <p data-error role="alert" hidden></p>
     </form>`;
 }
@@ -209,7 +250,7 @@ function registerForm() {
       <label>I am a<select name="role"><option value="donor">Donor</option><option value="recipient">Patient or recipient</option><option value="hospital">Hospital or clinic</option></select></label>
       <label id="bt">Blood type<select name="blood_type_id" required><option value="">${options ? 'Choose your blood type' : 'Blood types unavailable'}</option>${options}</select></label>
       <div data-register-location hidden></div>
-      <button class="btn">Sign up</button><a class="btn ghost" href="#/login">I already have an account</a>
+      <p class="mute">We will send a verification email. You can choose notification emails in My Account.</p><button class="btn">Sign up</button><a class="btn ghost" href="#/login">I already have an account</a>
       <p data-error role="alert" hidden></p>
     </form>`;
 }
@@ -290,6 +331,7 @@ function paintNav(current) {
 }
 
 function render() {
+  liveUpdates.sync(user?.id ?? null);
   document.dispatchEvent(new Event('lifelink:navigation'));
   let current = route();
   if (['donor', 'donor-medicines'].includes(current) && user?.role !== 'donor') {
@@ -365,7 +407,7 @@ function render() {
         setPasswordUpdatePending
       );
     } else if (current === 'overview') {
-      mountOverview(dashboard, user, escapeHtml, onSessionExpired);
+      cleanupPage = mountOverview(dashboard, user, escapeHtml, onSessionExpired);
     } else if (current === 'notifications') {
       dashboard.classList.add('community-page');
       cleanupPage = mountNotifications(
@@ -383,7 +425,7 @@ function render() {
     } else if (current === 'admin-scanner') {
       cleanupPage = mountMedicineScanner(dashboard, escapeHtml, onSessionExpired);
     } else if (Object.hasOwn(adminSections, current)) {
-      mountAdminManagement(
+      cleanupPage = mountAdminManagement(
         dashboard,
         user,
         types,
@@ -392,9 +434,9 @@ function render() {
         adminSections[current]
       );
     } else if (current === 'donor') {
-      mountDonor(dashboard, user, escapeHtml, onSessionExpired);
+      cleanupPage = mountDonor(dashboard, user, escapeHtml, onSessionExpired);
     } else if (current === 'donor-medicines') {
-      mountMedicineDonations(dashboard, escapeHtml, onSessionExpired);
+      cleanupPage = mountMedicineDonations(dashboard, escapeHtml, onSessionExpired);
     } else if (current === 'requests' || current === 'medicines') {
       cleanupPage = mountRequester(
         dashboard,
@@ -414,13 +456,34 @@ function render() {
         new URLSearchParams(location.hash.split('?')[1] || '').get('queue')
       );
     }
+  } else if (['forgot-password', 'reset-password', 'verify-email'].includes(current)) {
+    cleanupPage = mountEmailAuth(getElement('#view'), current, (message) => {
+      user = null;
+      startupError = undefined;
+      render();
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'status');
+      notice.textContent = message;
+      getElement('[data-form=login]')?.prepend(notice);
+    });
   } else if (current === 'login' || current === 'register') {
     getElement('#view').innerHTML =
       error +
       `<div id="auth" class="auth">${current === 'register' ? registerForm() : loginForm()}</div>`;
   } else {
     getElement('#view').innerHTML = error + landing(stats, user);
-    cleanupPage = mountHeroScene(getElement('.home-network'));
+    const home = getElement('.community-home');
+    const stopHero = mountHeroScene(getElement('.home-network'));
+    const stopHome = watchUpdates(home, async () => {
+      const latest = await api('/feed/stats');
+      if (!home.isConnected) return;
+      stats = latest;
+      refreshHome(home, latest);
+    });
+    cleanupPage = () => {
+      stopHome();
+      stopHero();
+    };
   }
   if (current === 'register')
     configureRegistrationLocation(getElement('[data-form="register"]'));
@@ -581,7 +644,12 @@ async function start() {
   window.addEventListener('hashchange', render);
   window.addEventListener('focus', refreshUnreadCount);
   document.addEventListener('visibilitychange', refreshUnreadCount);
-  setInterval(refreshUnreadCount, 60000);
+  setInterval(() => {
+    if (!liveUpdates.connected()) {
+      refreshUnreadCount();
+      window.dispatchEvent(new Event('lifelink:data-changed'));
+    }
+  }, 60000);
   if (!location.hash && user) {
     go('overview');
   } else {

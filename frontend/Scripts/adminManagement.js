@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates, hasDraft } from './liveRefresh.js';
 
 export function mountAdminManagement(
   root,
@@ -162,7 +163,7 @@ export function mountAdminManagement(
     return `<article class="item admin-record"><div><h3>${escapeHtml(row.action)}</h3><p>Event #${id} · ${date(row.created_at)}</p>
       <p class="mute">${row.user_id ? 'Account #' + Number(row.user_id) : 'Unauthenticated'} · ${escapeHtml(row.entity || 'No entity')}${row.entity_id ? ' #' + Number(row.entity_id) : ''}</p></div></article>`;
   }
-  async function loadList() {
+  async function loadList(quiet = false) {
     rows.innerHTML = '<p role="status">Loading…</p>';
     const query = new URLSearchParams({
       ...filters,
@@ -184,6 +185,7 @@ export function mountAdminManagement(
       page = meta.pages;
       return loadList();
     }
+    if (quiet && hasDraft(rows)) throw new Error('Live refresh deferred during editing.');
     rows.innerHTML =
       `<p class="mute">${Number(meta.total)} result(s)</p>` +
       (data.map(renderRow).join('') ||
@@ -342,4 +344,24 @@ export function mountAdminManagement(
     }
   });
   run(() => (section === 'stock' ? Promise.all([loadList(), loadStock()]) : loadList()));
+  return watchUpdates(
+    root,
+    async () => {
+      busy = true;
+      root.querySelectorAll('button').forEach((button) => {
+        button.disabled = true;
+      });
+      try {
+        await (section === 'stock'
+          ? Promise.all([loadList(true), loadStock()])
+          : loadList(true));
+      } finally {
+        busy = false;
+        root.querySelectorAll('button').forEach((button) => {
+          button.disabled = false;
+        });
+      }
+    },
+    () => busy || hasDraft(rows)
+  );
 }

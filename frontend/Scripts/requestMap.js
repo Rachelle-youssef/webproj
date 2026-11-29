@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates } from './liveRefresh.js';
 import { createLebanonMap } from './lebanonMap.js';
 
 export function mountRequestMap(root, user, types, escapeHtml, onSessionExpired) {
@@ -53,6 +54,7 @@ export function mountRequestMap(root, user, types, escapeHtml, onSessionExpired)
   let markerLayer;
   let resizeObserver;
   const markers = new Map();
+  let fitted = false;
   function showNotice(text) {
     if (disposed) {
       return;
@@ -83,6 +85,9 @@ export function mountRequestMap(root, user, types, escapeHtml, onSessionExpired)
     if (!map) {
       return;
     }
+    const center = map.getCenter();
+    const zoom = map.getZoom();
+    const selected = [...markers].find(([, marker]) => marker.isPopupOpen())?.[0];
     markerLayer.clearLayers();
     markers.clear();
     const locations = new Map();
@@ -137,7 +142,13 @@ export function mountRequestMap(root, user, types, escapeHtml, onSessionExpired)
       }
     }
     fit.disabled = !records.length || busy;
-    fitCountry();
+    if (!fitted) {
+      fitCountry();
+      fitted = true;
+    } else {
+      if (selected) markers.get(selected)?.openPopup();
+      map.setView(center, zoom, { animate: false });
+    }
   }
   function renderList() {
     list.innerHTML =
@@ -304,7 +315,9 @@ export function mountRequestMap(root, user, types, escapeHtml, onSessionExpired)
   });
   load();
   initializeMap();
+  const stopLive = watchUpdates(root, load, () => busy);
   return () => {
+    stopLive();
     disposed = true;
     resizeObserver?.disconnect();
     map?.remove();

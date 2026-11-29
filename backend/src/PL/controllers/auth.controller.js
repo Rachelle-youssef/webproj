@@ -3,6 +3,7 @@
 
 const authBLL = require('../../BLL/auth.bll');
 const usersBLL = require('../../BLL/users.bll');
+const emailBLL = require('../../BLL/email.bll');
 const { RegisterDTO, LoginDTO } = require('../../DTO/user.dto');
 const { startSession, endSession } = require('../session');
 const { ok, created, noContent } = require('../respond');
@@ -10,6 +11,16 @@ async function register(req, res) {
   const input = new RegisterDTO(req.valid);
   const { user, sessionVersion } = await authBLL.register(input, req.ip);
   await startSession(req, user, sessionVersion); // signed in straight after sign-up
+  // The account is already committed. A mail outage must not reject registration.
+  if (require('../../config/email').mode !== 'off') {
+    await emailBLL
+      .requestVerification(user.id)
+      .catch(() =>
+        console.error(
+          'Verification email could not be queued. The user can request it in My Account.'
+        )
+      );
+  }
   created(res, user);
 }
 

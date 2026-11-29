@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates } from './liveRefresh.js';
 
 export function mountDonor(root, user, escapeHtml, onSessionExpired) {
   const labels = {
@@ -197,4 +198,22 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
     }
   });
   load();
+  return watchUpdates(
+    root,
+    async () => {
+      busy = true;
+      root.querySelectorAll('button').forEach((button) => {
+        button.disabled = true;
+      });
+      try {
+        await load();
+      } finally {
+        busy = false;
+        root.querySelectorAll('button').forEach((button) => {
+          button.disabled = false;
+        });
+      }
+    },
+    () => busy
+  );
 }

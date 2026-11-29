@@ -75,7 +75,8 @@ describe('the database rejects bad data, and the DAL reports it as a business er
       ).rejects.toMatchObject({
         code: 'VALIDATION_ERROR',
         cause: {
-          code: 'ER_NO_REFERENCED_ROW'
+          // Both MySQL error variants mean the foreign key was correctly rejected.
+          code: expect.stringMatching(/^ER_NO_REFERENCED_ROW(?:_2)?$/)
         }
       });
     }));

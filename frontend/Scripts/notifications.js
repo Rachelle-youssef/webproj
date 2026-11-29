@@ -61,6 +61,13 @@ export function mountNotifications(
   let busy = false;
   let disposed = false;
   let generation = 0;
+  let livePending = false;
+
+  function liveChanged() {
+    if (disposed) return;
+    if (busy) livePending = true;
+    else load();
+  }
 
   function setBusy(value) {
     busy = value;
@@ -73,6 +80,10 @@ export function mountNotifications(
       const target = Number(button.dataset.communityPage);
       button.disabled = value || target < 1 || target > meta.pages;
     });
+    if (!value && livePending) {
+      livePending = false;
+      queueMicrotask(liveChanged);
+    }
   }
 
   function showFeedback(message, error = false) {
@@ -236,6 +247,7 @@ export function mountNotifications(
   form.addEventListener('submit', submit);
   root.addEventListener('click', click);
   window.addEventListener('lifelink:unread-count', syncUnreadCount);
+  window.addEventListener('lifelink:notifications-changed', liveChanged);
   load();
   return () => {
     disposed = true;
@@ -243,5 +255,6 @@ export function mountNotifications(
     form.removeEventListener('submit', submit);
     root.removeEventListener('click', click);
     window.removeEventListener('lifelink:unread-count', syncUnreadCount);
+    window.removeEventListener('lifelink:notifications-changed', liveChanged);
   };
 }

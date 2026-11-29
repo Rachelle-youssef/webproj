@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates } from './liveRefresh.js';
 import {
   communityIcon,
   communityTime,
@@ -103,7 +104,9 @@ export function mountFeed(root, escapeHtml, onSessionExpired) {
   form.addEventListener('submit', submit);
   root.addEventListener('click', click);
   load();
+  const stopLive = watchUpdates(root, load, () => busy);
   return () => {
+    stopLive();
     disposed = true;
     generation++;
     form.removeEventListener('submit', submit);

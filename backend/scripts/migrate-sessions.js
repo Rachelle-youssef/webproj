@@ -1,8 +1,7 @@
 // Adds only the sessions table. Safe to run again; never resets existing data.
 'use strict';
 require('dotenv').config({ quiet: true });
-const fs = require('node:fs');
-const path = require('node:path');
+const { schemaTables } = require('./schema-tables');
 const mysql = require('mysql2/promise');
 async function main() {
   const database =
@@ -17,9 +16,7 @@ async function main() {
     database
   });
   try {
-    await conn.query(
-      fs.readFileSync(path.join(__dirname, '../database/sessions.sql'), 'utf8')
-    );
+    await conn.query(schemaTables(['sessions']));
     console.log(
       'Sessions table is ready. Existing accounts, passwords and donations were preserved.'
     );

@@ -12,10 +12,13 @@ try {
 }
 const db = require('./DAL/db'); // server.js wires the layers together: start-up check and shutdown only
 const { createApp } = require('./app');
+const emailBLL = require('./BLL/email.bll');
+const { attachLive } = require('./PL/live');
 
 async function start() {
   try {
     await db.ping();
+    await emailBLL.checkSetup();
   } catch (err) {
     console.error(`Cannot reach MySQL (${err.code || err.message}).`);
     console.error(
@@ -27,8 +30,12 @@ async function start() {
     console.error(
       'For the hospital-location upgrade, run "npm run db:migrate:hospital-pins".'
     );
+    console.error(
+      'For the email upgrade, run "npm run db:migrate:email" once. Do not reset your database.'
+    );
     process.exit(1);
   }
+  const stopEmailWorker = emailBLL.startWorker();
   const server = createApp().listen(config.port, (err) => {
     if (err) {
       console.error(
@@ -42,9 +49,13 @@ async function start() {
       `LifeLink running on http://localhost:${config.port}  (API docs: http://localhost:${config.port}/api/docs)`
     );
   });
+  const stopLive = attachLive(server);
   const stop = (signal) => {
     console.log(`${signal} received, shutting down...`);
+    const liveStopped = stopLive();
     server.close(async () => {
+      await liveStopped;
+      await stopEmailWorker();
       await db.close();
       process.exit(0);
     });

@@ -23,20 +23,28 @@
     "db:migrate:sessions": "node scripts/migrate-sessions.js",
     "db:migrate:sessions:test": "node scripts/migrate-sessions.js --test",
     "db:migrate:hospital-pins": "node scripts/migrate-hospital-pins.js",
-    "db:migrate:hospital-pins:test": "node scripts/migrate-hospital-pins.js --test"
+    "db:migrate:hospital-pins:test": "node scripts/migrate-hospital-pins.js --test",
+    "db:migrate:email": "node scripts/migrate-email.js",
+    "db:migrate:email:test": "node scripts/migrate-email.js --test",
+    "mail:check": "node scripts/email.js check",
+    "mail:run": "node scripts/email.js run",
+    "mail:status": "node scripts/email.js status",
+    "mail:retry": "node scripts/email.js retry"
   },
   "dependencies": {
     "cors": "2.8.6",
     "dotenv": "18.0.6",
     "express": "5.2.1",
     "express-rate-limit": "8.7.1",
+    "express-session": "1.19.0",
     "express-validator": "7.3.2",
     "helmet": "8.3.0",
     "mysql2": "3.24.5",
+    "nodemailer": "10.6.1",
     "qrcode": "1.5.4",
     "swagger-ui-express": "5.0.1",
-    "yaml": "2.9.1",
-    "express-session": "1.19.0"
+    "ws": "8.23.1",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "jest": "30.5.2",

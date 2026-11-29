@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { watchUpdates, hasDraft } from './liveRefresh.js';
 import { mountLocationPicker, openLocationEditor } from './locationPicker.js';
 
 export function mountAdmin(
@@ -235,14 +236,15 @@ export function mountAdmin(
     return `<article class="card review-card">${header('Medicine request', row.medicine_name, chip(queue === 'medicine' ? 'Awaiting handoff' : 'Dispensed', row.status))}
       <dl class="review-facts">${fact('Quantity', `<b>${Number(row.quantity)}</b> units`)}${fact('Batch', '#' + Number(row.medicine_id))}${fact('Requester', '#' + Number(row.requester_id))}</dl><div class="review-record-actions">${queue === 'medicine' ? button('Record medicine handoff', 'dispense-medicine', id) : ''}</div></article>`;
   }
-  async function loadQueue() {
-    rows.innerHTML = '<p role="status">Loading queue…</p>';
+  async function loadQueue(quiet = false) {
+    if (!quiet) rows.innerHTML = '<p role="status">Loading queue…</p>';
     const { data, meta } = await api(queues[queue][1] + '&page=' + page + '&limit=10', {
       includeMeta: true
     });
     if (!root.isConnected) {
       return;
     }
+    if (quiet && hasDraft(rows)) throw new Error('Live refresh deferred during editing.');
     queueRows = data;
     root
       .querySelectorAll('[data-admin-queue]')
@@ -496,7 +498,28 @@ export function mountAdmin(
     }
   });
   run(() => Promise.all([loadQueue(), loadSummary()]));
+  const stopLive = watchUpdates(
+    root,
+    async () => {
+      busy = true;
+      select.disabled = true;
+      root.querySelectorAll('button').forEach((button) => {
+        button.disabled = true;
+      });
+      try {
+        await Promise.all([loadQueue(true), loadSummary()]);
+      } finally {
+        busy = false;
+        select.disabled = false;
+        root.querySelectorAll('button').forEach((button) => {
+          button.disabled = false;
+        });
+      }
+    },
+    () => busy || hasDraft(rows)
+  );
   return () => {
+    stopLive();
     picker?.dispose();
     disposeEditor();
   };

@@ -7,6 +7,7 @@ const { Router } = require('express');
 const router = Router();
 router.use(require('./health.routes'));
 router.use('/auth', require('./auth.routes'));
+router.use('/auth', require('./email.routes'));
 router.use('/users', require('./users.routes'));
 router.use(require('./reference.routes'));
 router.use('/blood-requests', require('./bloodRequests.routes'));
