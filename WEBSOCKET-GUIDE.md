@@ -1,10 +1,10 @@
-# LifeLink WebSocket update
+# LifeLink WebSocket guide
 
-This review ZIP expands native WebSockets across LifeLink's saved data. The browser uses its built-in `WebSocket`; Node uses the `ws` package. Socket.IO, Docker and GitHub Actions are not included. Nothing has been committed or pushed to your repository.
+LifeLink uses native WebSockets to update saved data across its workspaces. The browser uses its built-in `WebSocket` API and Node uses the `ws` package.
 
-## Run the review copy
+## Run the project
 
-Extract the ZIP into a separate folder. Copy your current private `.env` into its `backend/` folder, keeping your working database and Gmail SMTP settings. Stop the old server, then run inside the extracted `backend/`:
+Open the repository or extracted project folder and keep your private `backend/.env`, including your database and SMTP settings. Stop the running server, then run inside `backend/`:
 
 ```sh
 npm ci
@@ -13,7 +13,7 @@ npm start
 
 Open your usual website address, normally `http://localhost:3000`, and hard refresh. WebSockets need no API key, additional port or new database table. If upgrading directly from a version before Nodemailer, follow `EMAIL-GUIDE.md` and run `npm run db:migrate:email` first. Do not reset your database.
 
-Your `.env` is excluded from this ZIP. Copying it preserves the sender settings you configured locally. Creating a separate Gmail account and revoking the old Gmail app password are still actions you perform in Google Account settings.
+Your `.env` is excluded from Git and project ZIPs. Copying it preserves the sender settings you configured locally. Creating a separate Gmail account and revoking the old Gmail app password are still actions you perform in Google Account settings.
 
 ## What changes on the website?
 

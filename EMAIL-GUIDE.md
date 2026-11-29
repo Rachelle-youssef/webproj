@@ -1,11 +1,11 @@
-# LifeLink email upgrade
+# LifeLink email guide
 
-This full project is a review copy based on repository commit `d76be158b4b3e41d0ff3e12cef107421288b1bf9`. Nothing was committed or pushed. The existing `backend/` and `frontend/` structure is preserved. Docker, Socket.IO and GitHub Actions are not included.
+LifeLink uses Nodemailer for email verification, password recovery and optional notification emails. Configuration stays in your private `backend/.env`.
 
 ## Update an existing installation
 
-1. Extract the ZIP into a separate folder so you can review it first.
-2. Copy your existing private `.env` into the extracted `backend/` folder. Do not upload it to GitHub.
+1. Open your cloned repository or extract the project ZIP.
+2. Keep your existing private `backend/.env`. If you are using a separate extracted copy, copy your local `.env` into its `backend/` folder. Do not upload it to GitHub.
 3. Stop the previous LifeLink server. In a terminal inside the extracted `backend/`, run:
 
 ```sh
