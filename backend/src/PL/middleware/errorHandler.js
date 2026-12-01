@@ -65,7 +65,10 @@ function errorHandler(err, req, res, next) {
   const [status, body] = toReply(err);
   if (status >= 500) {
     console.error(
-      `[${new Date().toISOString()}] ${req.method} ${req.path} failed:`,
+      '[%s] %s %s failed:',
+      new Date().toISOString(),
+      req.method,
+      req.path,
       err.cause || err
     );
   }

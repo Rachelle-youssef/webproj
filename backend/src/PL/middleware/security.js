@@ -63,9 +63,16 @@ const apiLimiter = limiter({
   max: config.rateLimit.max,
   message: 'Too many requests. Please wait a few minutes and try again.'
 });
+// Browsers download many assets per page; keep this separate from the API cap.
+const websiteLimiter = limiter({
+  windowMinutes: config.rateLimit.windowMinutes,
+  max: 3000,
+  message: 'Too many page requests. Please wait a few minutes and try again.'
+});
 module.exports = {
   securityHeaders,
   corsPolicy,
   apiLimiter,
+  websiteLimiter,
   limiter
 };

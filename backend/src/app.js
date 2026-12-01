@@ -17,7 +17,12 @@ const path = require('node:path');
 const express = require('express');
 const { sessionMiddleware } = require('./PL/session');
 const config = require('./config');
-const { securityHeaders, corsPolicy, apiLimiter } = require('./PL/middleware/security');
+const {
+  securityHeaders,
+  corsPolicy,
+  apiLimiter,
+  websiteLimiter
+} = require('./PL/middleware/security');
 const { requireCsrfHeader } = require('./PL/middleware/csrf');
 const { requestLogger } = require('./PL/middleware/requestLogger');
 const { errorHandler, notFound } = require('./PL/middleware/errorHandler');
@@ -32,6 +37,8 @@ function createApp() {
   }
   app.use(securityHeaders);
   app.use(corsPolicy);
+  // Public pages, map files and docs need a cap too, before any file is read.
+  app.use(websiteLimiter);
 
   // The website: files the browser downloads (Presentation layer)
   app.use('/assets', express.static(path.join(FRONTEND_DIR, 'Assets')));

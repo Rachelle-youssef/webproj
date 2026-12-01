@@ -49,7 +49,15 @@ function sessionMiddleware() {
     resave: false,
     saveUninitialized: false,
     rolling: false,
-    cookie: { ...cookieOptions, maxAge: config.session.hours * 3600000 }
+    // Keep these security flags explicit for readers and static analysis.
+    // Development uses http://localhost; production requires HTTPS.
+    cookie: {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: config.isProduction,
+      path: '/api',
+      maxAge: config.session.hours * 3600000
+    }
   });
 }
 
