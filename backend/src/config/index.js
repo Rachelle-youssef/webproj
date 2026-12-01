@@ -32,7 +32,7 @@ function origins(name, fallback) {
     .map((o) => o.trim())
     .filter(Boolean);
   for (const origin of list) {
-    let ok = false;
+    let ok;
     try {
       const u = new URL(origin);
       ok = ['http:', 'https:'].includes(u.protocol) && u.origin === origin;

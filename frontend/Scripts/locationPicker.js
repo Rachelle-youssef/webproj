@@ -58,7 +58,7 @@ export function mountLocationPicker(container, form, options = {}) {
   const searchResults = container.querySelector('[data-search-results]');
   let searchVersion = 0;
   let searchedPoint = null;
-  let boundary, map, leaflet, marker, observer, resizeMap;
+  let boundary, map, leaflet, marker, resizeMap;
   let disposed = false;
   let initializing = false;
   const coordinates = () =>
@@ -270,7 +270,7 @@ export function mountLocationPicker(container, form, options = {}) {
       initializing = false;
     }
   }
-  observer = new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     if (!disposed) {
       if (map) {
         const center = map.getCenter();

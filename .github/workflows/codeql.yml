@@ -1,0 +1,39 @@
+# Code scanning with GitHub CodeQL.
+# CodeQL reads the JavaScript source code and looks for security vulnerabilities
+# (for example SQL injection, cross-site scripting or unsafe file paths).
+# Results appear on GitHub under:  Security tab -> Code scanning.
+name: CodeQL
+
+on:
+  push:
+    branches: [main, master] # every push to the main branch
+  pull_request:
+    branches: [main, master] # every pull request into the main branch
+  schedule:
+    - cron: '0 6 * * 1' # every Monday at 06:00 UTC (catches newly discovered issue types)
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+jobs:
+  analyze:
+    name: Analyze JavaScript
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # upload the scan results to the Security tab
+      contents: read # read the source code
+      actions: read # needed in private repositories
+
+    steps:
+      - name: Check out the source code
+        uses: actions/checkout@v6
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none # JavaScript needs no build step
+          config: |
+            paths-ignore:
+              - frontend/Assets # third-party libraries (Leaflet, three.js, jsQR), not our code
+
+      - name: Run the CodeQL analysis
+        uses: github/codeql-action/analyze@v4

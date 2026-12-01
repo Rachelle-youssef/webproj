@@ -110,7 +110,8 @@ async function main() {
   } catch (err) {
     throw new Error(
       `Could not connect to MySQL as "${s.rootUser}" (${err.code || err.message}).\n` +
-        'Is MySQL running, and are DB_ROOT_USER and DB_ROOT_PASSWORD in backend/.env correct?'
+        'Is MySQL running, and are DB_ROOT_USER and DB_ROOT_PASSWORD in backend/.env correct?',
+      { cause: err }
     );
   }
   try {

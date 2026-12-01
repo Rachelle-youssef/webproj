@@ -12,6 +12,7 @@ LifeLink is a blood and medicine donation platform built for Web Programming I. 
 - Native WebSockets for live request statuses, offers, review queues, stock, medicine availability, map pins and summaries. Drafts and active forms are protected during background updates.
 - Nodemailer for email verification, password recovery and optional notification emails.
 - Swagger API documentation, input validation, role checks, rate limiting and automated tests.
+- ESLint, cached Swagger documentation and a GitHub CodeQL security-scanning workflow.
 
 Accepting a blood offer arranges collection. Blood is counted only when an administrator records physical collection. Medicine becomes available after review, and stock decreases when dispensing is recorded.
 
@@ -139,6 +140,12 @@ Enter a hospital name and city, then press **Find hospital on map**. One match p
 
 The map shows approved open requests with explicit hospital pins inside Lebanon. Hospital search uses OpenStreetMap Nominatim on a button click, with attribution, caching, timeouts and a process-wide outbound request limit. Only the hospital name and city are sent to the search provider. Consult the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) before changing this integration or scaling it beyond one application process.
 
+## Code quality
+
+Run `npm run lint` from `backend/` to check application JavaScript. Backend code, browser code and tests use separate globals. Swagger documentation is cached for ten minutes. The CodeQL workflow scans source code on GitHub; it does not run lint or the test suite.
+
+See [QUALITY-GUIDE.md](QUALITY-GUIDE.md) for the commands and checks.
+
 ## Tests
 
 Tests use a separate database named `<DB_NAME>_test`. From `backend/`:
@@ -150,7 +157,7 @@ npm test
 
 For an existing test database, apply the required feature upgrades using their `:test` commands. `db:reset:test` recreates only that dedicated test database and deletes its test records.
 
-The suite covers feature rules, authentication, sessions, authorization, validation, transactions, stock, email, WebSockets and architecture boundaries. Browser workflow checks also exercise saved data, draft preservation, live updates and responsive layouts. The last full review passed 401 backend tests and 91 browser workflow groups; SMTP-provider delivery and physical webcam behaviour still need checking with your own account and equipment.
+The suite covers feature rules, authentication, sessions, authorization, validation, transactions, stock, email, WebSockets and architecture boundaries. Browser workflow checks also exercise saved data, draft preservation, live updates and responsive layouts. The quality tests also check Swagger cache behaviour and isolation of lint environments. SMTP-provider delivery and physical webcam behaviour still need checking with your own account and equipment.
 
 ## Private configuration
 

@@ -28,7 +28,7 @@ export async function api(path, { method = 'GET', body, includeMeta = false } = 
     return;
   }
   // A response without valid JSON uses the same general error message below.
-  let result = {};
+  let result;
   try {
     result = await response.json();
   } catch {
