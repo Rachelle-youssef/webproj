@@ -81,7 +81,13 @@ export function mountAdminManagement(
       <label>Note (optional)<textarea name="note" maxlength="300"></textarea></label>
       <button class="btn" type="submit">Publish appeal</button>
     </form></details></section>`;
-  const pageIcons = { users: 'users', stock: 'droplets', calls: 'megaphone', inventory: 'package', audit: 'history' };
+  const pageIcons = {
+    users: 'users',
+    stock: 'droplets',
+    calls: 'megaphone',
+    inventory: 'package',
+    audit: 'history'
+  };
   const pageTitle = section === 'stock' ? 'Blood inventory' : config.title;
   root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon(pageIcons[section], { size: 22 })}</span><div><div class="eyebrow">Administration</div><h1>${pageTitle}</h1><p class="mute">${config.description}</p></div>
     ${section === 'inventory' ? `<a class="btn ghost" href="#/admin-scanner">${icon('scan-line', { size: 18 })}Scan a QR label</a>` : ''}</header>
@@ -371,14 +377,30 @@ export function mountAdminManagement(
             if (!status) delete filters.status;
             page = 1;
             run(loadList);
-            root.querySelector('[data-history]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            root
+              .querySelector('[data-history]')
+              ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
           }
         })
       : null;
   // Filters handed over in the address (from global search): ?q=…, ?blood_type_id=…
   const handed = new URLSearchParams(location.hash.split('?')[1] || '');
-  for (const [key, value] of handed) {
-    const control = filterForm.elements[key];
+  // Read only known filters; URL keys must never become arbitrary object properties.
+  for (const key of [
+    'q',
+    'role',
+    'is_active',
+    'blood_type_id',
+    'reason',
+    'status',
+    'medicine_name',
+    'action',
+    'entity',
+    'user_id',
+    'sort'
+  ]) {
+    const value = handed.get(key);
+    const control = filterForm.elements.namedItem(key);
     if (control && value) {
       control.value = value.slice(0, 100);
       filters[key] = control.value;
@@ -390,7 +412,9 @@ export function mountAdminManagement(
     filters = { ...filters, blood_type_id: event.detail };
     page = 1;
     run(loadList);
-    root.querySelector('[data-history]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    root
+      .querySelector('[data-history]')
+      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
   run(() => (section === 'stock' ? Promise.all([loadList(), loadStock()]) : loadList()));
   medicines?.loadAnalytics();

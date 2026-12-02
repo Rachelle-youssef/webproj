@@ -68,7 +68,7 @@ Validation used the real Express API and an isolated native MySQL instance, with
 
 All 14 browser workflow checks passed: registration, separate role sessions, blood requests, live approval, offers and collection, medicine review/request/dispensing, QR image scanning, map popups in both themes, notifications, account/password changes, desktop routes, mobile layouts and logout/role restrictions. Seven additional browser checks passed for inline validation, API-backed command-center totals, command-palette navigation, blood stock displays, medicine details, notification read controls and 360px layouts in both themes. No JavaScript errors or missing local assets were observed.
 
-Integration fixes keep refresh visible on mobile, restore the drawer's mark-all control after reading one notification, and describe the donor waiting period without implying medical clearance. Camera hardware, real outgoing email and external map/search availability still require checks in the final operating environment.
+Integration fixes keep refresh visible on mobile, restore the drawer's mark-all control after reading one notification, describe the donor waiting period without implying medical clearance, and allow only known URL filters in admin views. A focused browser check confirmed normal account filters reach the API while injected prototype/unknown keys are ignored. Camera hardware, real outgoing email and external map/search availability still require checks in the final operating environment.
 
 Two previously identified backend audit issues remain outside this frontend change: simultaneous request creation can exceed the active-request limit, and request creation accepts coordinates outside Lebanon. This redesign does not resolve them.
 
