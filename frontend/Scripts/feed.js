@@ -6,9 +6,10 @@ import {
   communityPager,
   communitySummary
 } from './communityView.js';
+import { icon } from './ui/icons.js';
 
 export function mountFeed(root, escapeHtml, onSessionExpired) {
-  root.innerHTML = `<header class="donor-heading"><div class="eyebrow">Care, carried forward</div><h1>Community feed</h1><p class="mute">Completed blood donations and approved medicine batches. Small actions, shared impact.</p></header>
+  root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon('rss', { size: 22 })}</span><div><div class="eyebrow">Care, carried forward</div><h1>Community feed</h1><p class="mute">Completed blood donations and approved medicine batches. Small actions, shared impact.</p></div></header>
     <section class="community-feed-intro"><div><h2>Good travels further.</h2><p>Every entry is a recorded donation. Donor names and home locations stay private.</p></div><span class="community-symbol">${communityIcon('blood')}</span></section>
     <form class="community-filters" data-feed-filters><label>Activity<select name="kind"><option value="">All activity</option><option value="blood">Blood donations</option><option value="medicine">Medicine donations</option></select></label><label>Order<select name="sort"><option value="-at">Newest first</option><option value="at">Oldest first</option></select></label><button class="btn ghost" type="submit">Apply filters</button></form>
     <div class="community-list-heading"><h2>From our community</h2><p data-feed-status role="status"></p></div>

@@ -6,6 +6,7 @@ import {
   communitySummary,
   notificationTarget
 } from './communityView.js';
+import { icon } from './ui/icons.js';
 
 const labels = {
   sos: 'SOS alert',
@@ -25,8 +26,8 @@ export function mountNotifications(
   onSessionExpired,
   onUnreadCount
 ) {
-  root.innerHTML = `<header class="donor-heading"><div class="eyebrow">Your LifeLink inbox</div>
-    <h1>Notifications</h1><p class="mute">Your requests, offers and next steps. All in one place.</p></header>
+  root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon('bell', { size: 22 })}</span><div><div class="eyebrow">Your LifeLink inbox</div>
+    <h1>Notifications</h1><p class="mute">Your requests, offers and next steps. All in one place.</p></div></header>
     <section class="notification-summary" aria-label="Inbox overview">
       <div class="notification-total"><span class="community-symbol">${communityIcon('bell')}</span><div><b data-unread-total>…</b><span>Unread across all your notifications</span></div></div>
       <div class="notification-read-all"><button class="btn" type="button" data-notice-action="all" disabled>Mark all as read</button><p>Includes notifications outside the current filter and page.</p></div>

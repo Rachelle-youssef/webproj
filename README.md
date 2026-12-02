@@ -13,6 +13,7 @@ LifeLink is a blood and medicine donation platform built for Web Programming I. 
 - Nodemailer for email verification, password recovery and optional notification emails.
 - Swagger API documentation, input validation, role checks, rate limiting and automated tests.
 - ESLint, cached Swagger documentation and a GitHub CodeQL security-scanning workflow.
+- Redesigned role workspaces, a command palette, notification drawer and visual blood/medicine inventories. See [REDESIGN-GUIDE.md](REDESIGN-GUIDE.md) for details and display limits.
 
 Accepting a blood offer arranges collection. Blood is counted only when an administrator records physical collection. Medicine becomes available after review, and stock decreases when dispensing is recorded.
 

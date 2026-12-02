@@ -1,6 +1,8 @@
 import { api } from './api.js';
 import { watchUpdates, hasDraft } from './liveRefresh.js';
 import { mountLocationPicker, openLocationEditor } from './locationPicker.js';
+import { icon } from './ui/icons.js';
+import { bloodBag, bagScale } from './ui/bloodBag.js';
 
 export function mountAdmin(
   root,
@@ -55,9 +57,9 @@ export function mountAdmin(
   let queue = Object.hasOwn(queues, initialQueue) ? initialQueue : Object.keys(queues)[0];
   let page = 1;
   let busy = false;
-  root.innerHTML = `<header class="donor-heading"><div class="eyebrow">Administration</div>
+  root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon(domain === 'medicine' ? 'clipboard' : 'heart-pulse', { size: 22 })}</span><div><div class="eyebrow">Administration</div>
     <h1>${domain === 'medicine' ? 'Medicine review' : 'Blood coordination'}</h1>
-    <p class="mute">${domain === 'medicine' ? 'Review donated batches and record medicine handed out.' : 'Review requests, arrange donations and record blood received or handed out.'}</p></header>
+    <p class="mute">${domain === 'medicine' ? 'Review donated batches and record medicine handed out.' : 'Review requests, arrange donations and record blood received or handed out.'}</p></div></header>
     ${
       domain !== 'medicine'
         ? `<section><details class="admin-create"><summary>Create a blood appeal</summary>
@@ -155,8 +157,12 @@ export function mountAdmin(
       } else {
         counts = bloodCounts;
       }
+      const scale = bagScale(data.stock);
       summary.innerHTML = `<div class="stats">${counts.map(([label, value]) => `<div class="stat"><b>${Number(value)}</b><span>${label}</span></div>`).join('')}</div>
-        ${domain !== 'medicine' ? `<h2>Blood bank stock</h2><div class="bloodgrid">${data.stock.map((item) => `<div class="bt"><strong>${escapeHtml(item.blood_type)}</strong><small>${Number(item.units_available)} units</small></div>`).join('')}</div>` : ''}`;
+        ${domain !== 'medicine' ? `<div class="summary-stock"><div class="section-heading"><h2>Blood bank stock</h2><a class="tile-link" href="#/admin-stock">Open inventory ${icon('arrow-right', { size: 15 })}</a></div><div class="mini-bags">${data.stock.map((item) => bloodBag({ type: item.blood_type, units: item.units_available, scale, size: 'xs' })).join('')}</div></div>` : ''}`;
+      summary.querySelectorAll('[data-count]').forEach((el) => {
+        el.textContent = Number(el.dataset.count).toLocaleString();
+      });
     } catch (error) {
       summary.textContent = 'Could not load dashboard totals.';
       handleError(error);

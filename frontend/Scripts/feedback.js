@@ -1,3 +1,4 @@
+import { toast, clearToasts } from './ui/toast.js';
 const friendlyFields = {
   full_name: 'Name',
   blood_type_id: 'Blood type',
@@ -8,29 +9,16 @@ const friendlyFields = {
   longitude: 'Hospital location'
 };
 export function installFeedback() {
-  const toast = document.querySelector('#toast');
-  let timer;
+  // Errors appear in the shared toast stack (ui/toast.js). Navigation or a
+  // successful change clears stale error toasts, as before.
   function clear() {
-    clearTimeout(timer);
-    toast.className = 'feedback-toast';
+    clearToasts('error');
   }
   document.addEventListener('lifelink:navigation', clear);
   document.addEventListener('lifelink:api-success', clear);
   function show(message) {
     if (!message) return;
-    clearTimeout(timer);
-    toast.replaceChildren();
-    const content = document.createElement('span');
-    content.textContent = message;
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.textContent = '×';
-    close.setAttribute('aria-label', 'Dismiss message');
-    close.addEventListener('click', clear);
-    toast.append(content, close);
-    toast.className = 'show feedback-toast bad';
-    toast.setAttribute('role', 'alert');
-    timer = setTimeout(clear, 10000);
+    toast(message, { tone: 'error' });
   }
   document.addEventListener('lifelink:api-error', (event) => {
     const error = event.detail;
@@ -55,7 +43,7 @@ export function installFeedback() {
         record.target.nodeType === Node.ELEMENT_NODE
           ? record.target
           : record.target.parentElement;
-      if (!element || toast.contains(element)) continue;
+      if (!element || element.closest('#toast')) continue;
       if (element.matches(errorSelector)) {
         candidates.add(element);
       }

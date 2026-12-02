@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { watchUpdates } from './liveRefresh.js';
+import { icon } from './ui/icons.js';
 
 // A label identifies a batch. Always load its current record from the API.
 function readLabel(value) {
@@ -19,45 +20,51 @@ function readLabel(value) {
 export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
   root.classList.add('medicine-scanner');
   root.innerHTML = `
-    <header class="donor-heading">
+    <header class="donor-heading page-head"><span class="page-icon">${icon('scan-line', { size: 22 })}</span><div>
       <div class="eyebrow">Medicine inventory</div>
       <h1>Medicine QR lookup</h1>
-      <p class="mute">Scan a LifeLink medicine QR label to look up its batch.</p>
+      <p class="mute">Scan a LifeLink medicine QR label to check its batch against the live record.</p></div>
     </header>
     <div class="scan-layout">
-      <section class="scan-card" aria-labelledby="scan-camera-title">
-        <div class="scan-step">01 / Read a label</div>
+      <section class="scan-card scan-camera-card" aria-labelledby="scan-camera-title">
+        <div class="scan-step"><span>01</span>Read a label</div>
         <h2 id="scan-camera-title">Scan medicine QR</h2>
-        <label class="scan-upload">Read a QR image
-          <input data-scan-image type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="scan-upload-help">
-        </label>
-        <small id="scan-upload-help" class="mute">PNG, JPG or WebP, up to 10 MB. Images are processed on this device.</small>
-        <details class="scan-camera-panel" data-scan-camera><summary>Use a camera instead</summary>        <div class="scan-viewfinder">
+        <details class="scan-camera-panel" data-scan-camera open><summary>${icon('camera', { size: 17 })}Camera scanner</summary>
+        <div class="scan-viewfinder" data-scan-viewfinder>
           <video data-scan-video muted playsinline hidden aria-label="Live camera preview"></video>
           <div data-scan-placeholder class="scan-placeholder">
-            <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M24 9H9v15m47-15h15v15M9 56v15h15m32 0h15V56"/><path d="M22 22h12v12H22zm24 0h12v12H46zM22 46h12v12H22zm24 0h5v5h7v7H46z"/></svg>
-            <p>Keep the full QR code in view</p>
+            ${icon('qr-code', { size: 46, strokeWidth: 1.5 })}
+            <p>Keep the full QR code inside the frame</p>
             <small>Your camera stays off until you start it.</small>
           </div>
-          <span class="scan-live" data-scan-live hidden>Camera on</span>
+          <div class="scan-frame" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="scan-laser"></span></div>
+          <div class="scan-outcome-badge" aria-hidden="true"><span class="ok">${icon('check', { size: 34, strokeWidth: 3 })}</span><span class="bad">${icon('x', { size: 34, strokeWidth: 3 })}</span></div>
+          <span class="scan-live" data-scan-live hidden><i></i>Camera on</span>
         </div>
         <div class="scan-actions">
           <button class="btn" type="button" data-scan-start>Start camera</button>
           <button class="btn ghost" type="button" data-scan-stop hidden>Stop camera</button>
         </div>
-        <p class="scan-camera-note mute">Camera access needs your permission and HTTPS or localhost. You can also choose an image below.</p>
-</details>
+        <p class="scan-camera-note mute">${icon('info', { size: 15 })}Camera access needs your permission and HTTPS or localhost.</p>
+        </details>
       </section>
       <div class="scan-side">
+        <section class="scan-card" aria-labelledby="scan-upload-title">
+          <div class="scan-step"><span>02</span>Or use a photo</div>
+          <h2 id="scan-upload-title">Upload a QR image</h2>
+          <label class="scan-upload">${icon('upload', { size: 26 })}<b>Choose an image</b><span>PNG, JPG or WebP · up to 10 MB</span>
+            <input data-scan-image type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="scan-upload-help">
+          </label>
+          <small id="scan-upload-help" class="mute">Images are processed on this device and never uploaded.</small>
+        </section>
         <section class="scan-card" aria-labelledby="scan-manual-title">
-          <div class="scan-step">Another way in</div>
+          <div class="scan-step"><span>03</span>Another way in</div>
           <h2 id="scan-manual-title">Know the batch number?</h2>
-          <form data-scan-manual>
+          <form data-scan-manual class="scan-manual">
             <label>Batch number<input name="batch_id" type="number" min="1" max="4294967295" step="1" required placeholder="e.g. 12"></label>
-            <button class="btn ghost" type="submit">Look up batch</button>
+            <button class="btn ghost" type="submit">${icon('search', { size: 16 })}Look up</button>
           </form>
         </section>
-
       </div>
     </div>
     <p data-scan-message class="scan-message" role="status" hidden></p>
@@ -89,6 +96,16 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
     feedback.hidden = !text;
     feedback.classList.toggle('donor-error', error);
     feedback.setAttribute('role', error ? 'alert' : 'status');
+    if (error) setOutcome('error');
+  }
+
+  // Visual outcome on the viewfinder: 'success', 'error' or '' (idle).
+  function setOutcome(state) {
+    const viewfinder = find('[data-scan-viewfinder]');
+    root.classList.remove('scan-state-success', 'scan-state-error');
+    if (!state) return;
+    void viewfinder.offsetWidth;
+    root.classList.add('scan-state-' + state);
   }
 
   find('[data-scan-camera]').addEventListener('toggle', (event) => {
@@ -114,6 +131,7 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
   }
 
   function beginOperation(text) {
+    setOutcome('');
     currentBatch = null;
     stopCamera();
     result.hidden = true;
@@ -179,10 +197,12 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
     } else if (Number(batch.quantity_available) === 0) {
       explanation = 'This batch has no available stock.';
     }
-    result.innerHTML = `<div class="scan-result-heading"><div><div class="scan-step">02 / Current database record</div>
+    result.classList.toggle('is-available', available);
+    result.innerHTML = `<div class="scan-result-heading"><span class="scan-result-icon">${icon(available ? 'check-circle' : 'alert-triangle', { size: 26 })}</span><div><div class="scan-step"><span>✓</span>Current database record</div>
       <h2>${escapeHtml(batch.name)}</h2><p class="mute">Batch #${Number(batch.id)} · ${label ? 'Read from a QR label' : 'Looked up by batch number'}</p></div>
-      <span class="pill ${available ? 'approved' : ''}">${available ? 'Stock available' : 'Check before use'}</span></div>
+      <span class="pill ${available ? 'approved' : 'pending'}">${available ? 'Stock available' : 'Check before use'}</span></div>
       <p class="scan-outcome ${available ? 'scan-available' : 'scan-unavailable'}">${escapeHtml(explanation)}</p>
+      <div class="meter lg ${Number(batch.quantity_available) / Math.max(1, Number(batch.quantity_donated)) <= 0.2 ? 'is-low' : ''}" role="img" aria-label="${Number(batch.quantity_available)} of ${Number(batch.quantity_donated)} units available"><span style="--w:${Math.round((Number(batch.quantity_available) / Math.max(1, Number(batch.quantity_donated))) * 100)}%"></span></div>
       <dl class="scan-facts"><div><dt>Recorded status</dt><dd>${escapeHtml(batch.status)}</dd></div>
       <div><dt>Available quantity</dt><dd>${Number(batch.quantity_available)} units</dd></div>
       <div><dt>Expiry date</dt><dd>${escapeHtml(batch.expiry_date)}</dd></div>
@@ -192,6 +212,7 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
       <p class="mute">${label ? (mismatch ? 'Label and record differ.' : 'Label number and expiry match this record.') : 'No QR label was checked.'} Expiry is checked against today in Lebanon. Availability is checked again when recording a medicine handoff.</p>
       <div class="scan-actions"><a class="btn ghost" href="#/admin-inventory">Medicine inventory</a><a class="btn" href="#/admin-medicines">Medicine review</a></div>`;
     result.hidden = false;
+    if (!quiet) setOutcome(available ? 'success' : 'error');
     if (!quiet)
       result.scrollIntoView({
         block: 'start',
@@ -378,6 +399,11 @@ export function mountMedicineScanner(root, escapeHtml, onSessionExpired) {
     }
   }
 
+  const handedBatch = Number(new URLSearchParams(location.hash.split('?')[1] || '').get('batch'));
+  if (Number.isInteger(handedBatch) && handedBatch > 0 && handedBatch <= 4294967295) {
+    manualForm.elements.batch_id.value = String(handedBatch);
+    lookup(handedBatch, null, beginOperation('Loading the current batch…'));
+  }
   start.addEventListener('click', startCamera);
   stop.addEventListener('click', stopByUser);
   fileInput.addEventListener('change', readImage);

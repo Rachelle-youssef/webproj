@@ -5,8 +5,7 @@ import { createLiveUpdates } from './live.js';
 import { watchUpdates } from './liveRefresh.js';
 import { installFeedback } from './feedback.js';
 import { mountLocationPicker } from './locationPicker.js';
-import { landing, refreshHome } from './landing.js';
-import { mountHeroScene } from './heroScene.js';
+import { landing, refreshHome, mountHome } from './landing.js';
 import { mountDonor } from './donor.js';
 import { mountRequester } from './requester.js';
 import { mountAdmin } from './admin.js';
@@ -18,8 +17,18 @@ import { mountNotifications } from './notifications.js';
 import { mountFeed } from './feed.js';
 import { mountProfile } from './profile.js';
 import { mountMedicineScanner } from './medicineScanner.js';
+import { mountCommandCenter } from './commandCenter.js';
 import { passwordField, handlePasswordToggle } from './passwordFields.js';
+import { icon } from './ui/icons.js';
+import { enhance, reducedMotion } from './ui/motion.js';
+import { toast } from './ui/toast.js';
+import { installTooltips } from './ui/tooltip.js';
+import { installCommandPalette } from './ui/commandPalette.js';
+import { createNotificationCenter } from './ui/notificationCenter.js';
+import { menuFor } from './ui/navigation.js';
+import { installFormValidation } from './ui/formValidation.js';
 installFeedback();
+installTooltips();
 
 function getElement(selector) {
   return document.querySelector(selector);
@@ -87,7 +96,9 @@ let passwordUpdatePending = false;
 const liveUpdates = createLiveUpdates(
   (message) => {
     if (!user || passwordUpdatePending) return;
+    const previous = unreadUserId === user.id ? unreadCount : null;
     updateUnreadCount(message.count);
+    if (previous !== null && message.count > previous) notificationCenter.announceNewest();
     window.dispatchEvent(new Event('lifelink:notifications-changed'));
   },
   async () => {
@@ -119,6 +130,24 @@ const liveUpdates = createLiveUpdates(
   () => window.dispatchEvent(new Event('lifelink:data-changed'))
 );
 
+const notificationCenter = createNotificationCenter({
+  getUser: () => user,
+  escapeHtml,
+  onUnreadCount: (count) => {
+    if (count === null) {
+      unreadRequest++;
+      return;
+    }
+    updateUnreadCount(count);
+  },
+  onSessionExpired: () => {
+    user = null;
+    unreadCount = null;
+    startupError = 'Your session ended. Log in again to continue.';
+    go('login');
+  }
+});
+
 function setPasswordUpdatePending(value) {
   // The password endpoint renews the session cookie. Avoid stale count checks during renewal.
   passwordUpdatePending = value;
@@ -143,8 +172,21 @@ function paintUnreadCount() {
     return;
   }
   const badge = link.querySelector('[data-unread-badge]');
+  const text = unreadCount > 99 ? '99+' : String(unreadCount ?? '');
+  const changed = badge.textContent !== text && !badge.hidden && unreadCount > 0;
   badge.hidden = unreadCount === null || unreadCount === 0;
-  badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount ?? '');
+  badge.textContent = text;
+  if (changed && !reducedMotion()) {
+    badge.classList.remove('bump');
+    void badge.offsetWidth;
+    badge.classList.add('bump');
+  }
+  link.classList.toggle('has-unread', Boolean(unreadCount));
+  const navCount = getElement('[data-nav-unread]');
+  if (navCount) {
+    navCount.hidden = !unreadCount;
+    navCount.textContent = text;
+  }
   link.setAttribute(
     'aria-label',
     unreadCount === null
@@ -207,13 +249,30 @@ function go(path) {
   }
 }
 
+function authAside(kind) {
+  const lines =
+    kind === 'register'
+      ? ['Donors find compatible requests near them.', 'Patients and hospitals track every unit received.', 'Admins verify every donation before it counts.']
+      : ['Live request map across Lebanon.', 'Real-time notifications for urgent needs.', 'Every donation reviewed by an admin.'];
+  return `<aside class="auth-aside" aria-hidden="true">
+    <div class="auth-aside-glow"></div>
+    <a class="brand" href="#/home" tabindex="-1"><span class="brand-mark"></span><span class="brand-word">LifeLink</span></a>
+    <div class="auth-pulse"><svg viewBox="0 0 400 80" preserveAspectRatio="none"><path class="ecg-line" pathLength="1" d="M0 40h120l12-18 14 36 16-62 16 70 12-26h210"/></svg></div>
+    <h2>${kind === 'register' ? 'One account.<br>Many lives touched.' : 'Every connection<br>can save a life.'}</h2>
+    <ul>${lines.map((line) => `<li>${icon('check-circle', { size: 18 })}<span>${line}</span></li>`).join('')}</ul>
+    <p class="auth-aside-foot">${icon('shield-check', { size: 16 })} Sessions are server-side and protected by CSRF checks.</p>
+  </aside>`;
+}
+
 function loginForm() {
-  return `<p class="eyebrow auth-kicker">Welcome back</p><h2>Log in</h2><p class="auth-intro">A little care starts with a connection.</p><form class="card" data-form="login">
+  return `<div class="auth-main"><p class="eyebrow auth-kicker">Welcome back</p><h1>Log in to LifeLink</h1><p class="auth-intro">A little care starts with a connection.</p><form class="card auth-card" data-form="login" novalidate>
       ${field('Email', 'email', 'type="email" autocomplete="username" required')}
       ${passwordField('Password', 'password', 'autocomplete="current-password" required maxlength="128"')}
-      <button class="btn">Log in</button><a href="#/forgot-password" class="email-forgot-link">Forgot password?</a><a class="btn ghost" href="#/register">Create an account</a>
+      <a href="#/forgot-password" class="email-forgot-link">Forgot password?</a>
+      <button class="btn btn-block">${icon('log-in', { size: 18 })}<span>Log in</span></button>
       <p data-error role="alert" hidden></p>
-    </form>`;
+      <p class="auth-switch">New to LifeLink? <a href="#/register">Create an account</a></p>
+    </form></div>`;
 }
 
 let registrationPicker;
@@ -240,19 +299,28 @@ function registerForm() {
       (type) => `<option value="${Number(type.id)}">${escapeHtml(type.label)}</option>`
     )
     .join('');
-  return `<p class="eyebrow auth-kicker">A place for everyone</p><h2>Create an account</h2><p class="auth-intro">Join as a donor, patient or hospital. Find your place in LifeLink.</p><form class="card" data-form="register">
+  const roleCard = (value, title, text, glyph, checked = '') =>
+    `<label class="role-option"><input type="radio" name="role" value="${value}" ${checked}><span class="role-option-body">${icon(glyph, { size: 22 })}<b>${title}</b><small>${text}</small></span></label>`;
+  return `<div class="auth-main"><p class="eyebrow auth-kicker">A place for everyone</p><h1>Create your account</h1><p class="auth-intro">Join as a donor, patient or hospital. Find your place in LifeLink.</p><form class="card auth-card" data-form="register" novalidate>
+      <fieldset class="role-picker"><legend>I am joining as</legend>
+        ${roleCard('donor', 'Donor', 'Give blood or medicine', 'heart-handshake', 'checked')}
+        ${roleCard('recipient', 'Patient', 'Request support', 'user')}
+        ${roleCard('hospital', 'Hospital', 'Coordinate care', 'building')}
+      </fieldset>
       ${field('Full name', 'full_name', 'autocomplete="name" required minlength="2" maxlength="100"')}
       ${field('Email', 'email', 'type="email" autocomplete="email" required')}
-      ${passwordField('Password (8+ characters)', 'password', 'autocomplete="new-password" required minlength="8" maxlength="128"')}
-      ${passwordField('Confirm password', 'confirm_password', 'autocomplete="new-password" required minlength="8" maxlength="128"')}
-      ${field('City', 'city', 'autocomplete="address-level2" required')}
-      ${field('Phone (optional)', 'phone', 'type="tel" autocomplete="tel" maxlength="20"')}
-      <label>I am a<select name="role"><option value="donor">Donor</option><option value="recipient">Patient or recipient</option><option value="hospital">Hospital or clinic</option></select></label>
+      <div class="form-row">${passwordField('Password (8+ characters)', 'password', 'autocomplete="new-password" required minlength="8" maxlength="128"')}
+      ${passwordField('Confirm password', 'confirm_password', 'autocomplete="new-password" required minlength="8" maxlength="128"')}</div>
+      <div class="password-meter" data-password-meter aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="form-row">${field('City', 'city', 'autocomplete="address-level2" required')}
+      ${field('Phone (optional)', 'phone', 'type="tel" autocomplete="tel" maxlength="20"')}</div>
       <label id="bt">Blood type<select name="blood_type_id" required><option value="">${options ? 'Choose your blood type' : 'Blood types unavailable'}</option>${options}</select></label>
       <div data-register-location hidden></div>
-      <p class="mute">We will send a verification email. You can choose notification emails in My Account.</p><button class="btn">Sign up</button><a class="btn ghost" href="#/login">I already have an account</a>
+      <p class="mute form-note">${icon('info', { size: 16 })}We will send a verification email. You can choose notification emails in My account.</p>
+      <button class="btn btn-block">${icon('user-plus', { size: 18 })}<span>Create account</span></button>
       <p data-error role="alert" hidden></p>
-    </form>`;
+      <p class="auth-switch">Already have an account? <a href="#/login">Log in</a></p>
+    </form></div>`;
 }
 const canRequest = () => ['recipient', 'hospital'].includes(user?.role);
 
@@ -262,62 +330,41 @@ function paintNav(current) {
     unreadRequest++;
   }
   document.body.dataset.screen = current;
-  const link = (label, path, mark = '') =>
-    `<a class="${current === path ? 'on' : ''}" href="#/${path}"${current === path ? ' aria-current="page"' : ''}>${mark ? `<span class="nav-mark" aria-hidden="true">${mark}</span>` : ''}${label}</a>`;
-  const menus = {
-    donor: [
-      ['Blood donations', 'donor', '01'],
-      ['Medicine donations', 'donor-medicines', '02']
-    ],
-    recipient: [
-      ['Blood requests', 'requests', '01'],
-      ['Medicines', 'medicines', '02']
-    ],
-    hospital: [
-      ['Blood requests', 'requests', '01'],
-      ['Medicines', 'medicines', '02']
-    ],
-    admin: [
-      ['Blood coordination', 'admin', '01'],
-      ['Medicine review', 'admin-medicines', '02'],
-      ['Blood stock', 'admin-stock', '03'],
-      ['Medicine inventory', 'admin-inventory', '04'],
-      ['Scan medicine QR', 'admin-scanner', '⌗'],
-      ['Medicine appeals', 'admin-calls', '05'],
-      ['Accounts', 'admin-users', '06'],
-      ['Audit history', 'admin-audit', '07']
-    ]
-  };
   document.body.dataset.workspace = user ? 'signed-in' : 'public';
+  const publicLink = (label, path) =>
+    `<a class="${current === path ? 'on' : ''}" href="#/${path}"${current === path ? ' aria-current="page"' : ''}>${label}</a>`;
   getElement('#workspace-nav').hidden = !user;
-  getElement('#workspace-role').textContent = user ? roles[user.role] + ' workspace' : '';
-  getElement('#public-nav').innerHTML =
-    link('Community home', 'home') +
-    (current === 'home'
-      ? '<button class="home-nav-link" type="button" data-home-target="home-how">How it works</button><button class="home-nav-link" type="button" data-home-target="home-stock">Blood stock</button>'
-      : '') +
-    (user ? '' : link('Log in', 'login') + link('Sign up', 'register'));
-  getElement('#nav').innerHTML = user
-    ? link('Overview', 'overview', '◇') +
-      (menus[user.role] || []).map((item) => link(...item)).join('') +
-      link('Request map', 'map', '⌖') +
-      link('Notifications', 'notifications', '◌') +
-      link('Community feed', 'feed', '↗') +
-      link('My account', 'account', '○')
+  getElement('[data-sidebar-open]').hidden = !user;
+  getElement('#workspace-role').innerHTML = user
+    ? `<span class="role-dot role-${escapeHtml(user.role)}"></span>${escapeHtml(roles[user.role])} workspace`
     : '';
+  getElement('#public-nav').innerHTML = user
+    ? ''
+    : publicLink('Home', 'home') +
+      (current === 'home'
+        ? '<button class="home-nav-link" type="button" data-home-target="home-how">How it works</button><button class="home-nav-link" type="button" data-home-target="home-stock">Blood stock</button>'
+        : '') +
+      publicLink('Log in', 'login') +
+      `<a class="btn sm nav-cta${current === 'register' ? ' on' : ''}" href="#/register">Join LifeLink</a>`;
+  const items = user ? menuFor(user.role) : [];
+  const groups = [...new Set(items.map(item => item.group))];
+  const groupIcons = { Workspace: 'layout', Operations: 'heart-pulse', Inventory: 'package', Governance: 'users', Community: 'map', Give: 'droplet', Care: 'heart-pulse' };
+  const link = item => `<a class="nav-item${current === item.path ? ' on' : ''}" href="#/${item.path}"${current === item.path ? ' aria-current="page"' : ''}>${icon(item.icon, { size: 19 })}<span class="nav-label">${escapeHtml(item.label)}</span>${item.path === 'notifications' ? '<span class="nav-count" data-nav-unread hidden></span>' : ''}</a>`;
+  getElement('#nav').innerHTML = user ? link({path: 'home', label: 'Home', icon: 'layout'}) + groups.map(group => {
+    const members = items.filter(item => item.group === group);
+    if (members.length === 1) return link(members[0]);
+    return `<details class="dock-group${members.some(item => item.path === current) ? ' active' : ''}"><summary>${icon(groupIcons[group], {size: 19})}<span>${escapeHtml(group)}</span></summary><div class="dock-pop">${members.map(link).join('')}</div></details>`;
+  }).join('') : '';
   getElement('#who').innerHTML = user
-    ? `<div class="avatar" aria-hidden="true">${escapeHtml(user.full_name.charAt(0).toUpperCase())}</div>
-         <span class="nm">${escapeHtml(user.full_name.split(' ')[0])} <small class="mute">(${escapeHtml(roles[user.role])})</small></span>
-         <a class="notification-bell" href="#/notifications" data-unread-link aria-label="Notifications">
-           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-           <span data-unread-badge aria-hidden="true" hidden></span>
-         </a>
-         <button class="refresh-control" type="button" data-act="refresh" aria-label="Refresh page" title="Refresh">
-           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-             <path d="M20 7v5h-5M20 12a8 8 0 1 0-2.3 5.7"/>
-           </svg>
-         </button>
-         <button class="btn ghost sm" type="button" data-act="logout">Log out</button>`
+    ? `<button class="icon-btn notification-bell" type="button" data-unread-link data-open-notifications aria-label="Notifications" aria-haspopup="dialog">
+         ${icon('bell')}
+         <span data-unread-badge class="badge-count" aria-hidden="true" hidden></span>
+       </button>
+       <button class="icon-btn refresh-control" type="button" data-act="refresh" aria-label="Refresh page" data-tip="Refresh">${icon('refresh', { size: 18 })}</button>
+       <details class="user-menu"><summary aria-label="Account menu for ${escapeHtml(user.full_name)}"><span class="avatar" aria-hidden="true">${escapeHtml(user.full_name.charAt(0).toUpperCase())}</span><span class="nm">${escapeHtml(user.full_name.split(' ')[0])}<small>${escapeHtml(roles[user.role])}</small></span>${icon('chevron-down', { size: 16 })}</summary>
+         <div class="user-menu-pop"><p class="user-menu-head"><b>${escapeHtml(user.full_name)}</b><span>${escapeHtml(user.email || '')}</span></p>
+           <a href="#/account">${icon('settings', { size: 17 })}My account</a><a href="#/overview">${icon('layout', { size: 17 })}${user.role === 'admin' ? 'Command center' : 'Overview'}</a>
+           <button type="button" data-act="logout">${icon('log-out', { size: 17 })}Log out</button></div></details>`
     : '';
   paintUnreadCount();
   const logout = getElement('[data-act="logout"]');
@@ -328,7 +375,79 @@ function paintNav(current) {
   if (refresh) {
     refresh.disabled = passwordUpdatePending;
   }
+  closeSidebar();
 }
+
+// Sidebar: collapsible icon rail on desktop, off-canvas drawer on small screens.
+const sidebar = getElement('#workspace-nav');
+const scrim = getElement('[data-sidebar-close]');
+const narrowScreen = matchMedia('(max-width: 1023px)');
+function setCollapsed(collapsed) {
+  sidebar.classList.toggle('is-collapsed', collapsed);
+  document.body.classList.toggle('nav-collapsed', collapsed);
+  const toggle = getElement('[data-sidebar-collapse]');
+  toggle.setAttribute('aria-expanded', String(!collapsed));
+  toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+  toggle.innerHTML = icon('chevrons-left', { size: 18 });
+  try {
+    localStorage.setItem('ll_nav', collapsed ? 'collapsed' : 'open');
+  } catch {
+    /* Storage can be unavailable; the choice then lasts for this visit. */
+  }
+}
+function openSidebar() {
+  sidebar.classList.add('is-open');
+  scrim.hidden = false;
+  getElement('[data-sidebar-open]').setAttribute('aria-expanded', 'true');
+  sidebar.querySelector('a, button')?.focus();
+}
+function closeSidebar() {
+  if (!sidebar.classList.contains('is-open')) return;
+  sidebar.classList.remove('is-open');
+  scrim.hidden = true;
+  getElement('[data-sidebar-open]').setAttribute('aria-expanded', 'false');
+}
+getElement('[data-sidebar-open]').innerHTML = icon('menu');
+getElement('[data-open-search]').innerHTML =
+  `${icon('search', { size: 17 })}<span>Search</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>`;
+setCollapsed(localStorage.getItem('ll_nav') === 'collapsed');
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
+    closeSidebar();
+    getElement('[data-sidebar-open]').focus();
+  }
+});
+narrowScreen.addEventListener('change', closeSidebar);
+
+// Connection status: WebSocket live, REST fallback, or offline.
+function paintLiveStatus() {
+  const status = getElement('#live-status');
+  let state = 'live';
+  let label = 'Live';
+  let tip = 'Real-time updates connected';
+  if (!navigator.onLine) {
+    state = 'offline';
+    label = 'Offline';
+    tip = 'You are offline. Changes will load when you reconnect.';
+  } else if (!liveUpdates.connected()) {
+    state = 'polling';
+    label = 'Syncing';
+    tip = 'Live connection unavailable. Checking for updates every minute.';
+  }
+  if (status.dataset.state === state) return;
+  status.dataset.state = state;
+  status.dataset.tip = tip;
+  status.innerHTML = `<i aria-hidden="true"></i><span>${label}</span><span class="sr-only">. ${tip}</span>`;
+}
+window.addEventListener('online', paintLiveStatus);
+window.addEventListener('offline', paintLiveStatus);
+setInterval(paintLiveStatus, 2500);
+
+installCommandPalette({
+  getUser: () => user,
+  toggleTheme: () => getElement('#theme').click()
+});
+installFormValidation();
 
 function render() {
   liveUpdates.sync(user?.id ?? null);
@@ -406,8 +525,11 @@ function render() {
         },
         setPasswordUpdatePending
       );
+    } else if (current === 'overview' && user.role === 'admin') {
+      dashboard.classList.add('command-page');
+      cleanupPage = mountCommandCenter(dashboard, user, types, escapeHtml, onSessionExpired);
     } else if (current === 'overview') {
-      cleanupPage = mountOverview(dashboard, user, escapeHtml, onSessionExpired);
+      cleanupPage = mountOverview(dashboard, user, types, escapeHtml, onSessionExpired);
     } else if (current === 'notifications') {
       dashboard.classList.add('community-page');
       cleanupPage = mountNotifications(
@@ -469,11 +591,11 @@ function render() {
   } else if (current === 'login' || current === 'register') {
     getElement('#view').innerHTML =
       error +
-      `<div id="auth" class="auth">${current === 'register' ? registerForm() : loginForm()}</div>`;
+      `<div id="auth" class="auth auth--${current}">${authAside(current)}${current === 'register' ? registerForm() : loginForm()}</div>`;
   } else {
     getElement('#view').innerHTML = error + landing(stats, user);
     const home = getElement('.community-home');
-    const stopHero = mountHeroScene(getElement('.home-network'));
+    const stopInteractive = mountHome(home, user, escapeHtml);
     const stopHome = watchUpdates(home, async () => {
       const latest = await api('/feed/stats');
       if (!home.isConnected) return;
@@ -482,11 +604,22 @@ function render() {
     });
     cleanupPage = () => {
       stopHome();
-      stopHero();
+      stopInteractive();
     };
   }
   if (current === 'register')
     configureRegistrationLocation(getElement('[data-form="register"]'));
+  // Page transition and scroll-triggered reveals for the new view.
+  const view = getElement('#view');
+  view.classList.remove('view-enter');
+  void view.offsetWidth;
+  view.classList.add('view-enter');
+  const stopEnhance = enhance(view);
+  const stopPage = cleanupPage;
+  cleanupPage = () => {
+    stopEnhance();
+    stopPage();
+  };
   if (['login', 'register'].includes(current)) {
     getElement('#auth')?.scrollIntoView({
       block: 'start'
@@ -500,7 +633,7 @@ document.addEventListener('change', (event) => {
   if (!event.target.matches('[name="role"]')) {
     return;
   }
-  const isDonor = event.target.value === 'donor';
+  const isDonor = event.target.form.elements.role.value === 'donor';
   configureRegistrationLocation(event.target.form);
   getElement('#bt').classList.toggle('hidden', !isDonor);
   getElement('#bt select').disabled = !isDonor;
@@ -510,6 +643,18 @@ document.addEventListener('input', (event) => {
   const form = event.target.closest('form[data-form="register"]');
   if (form && ['password', 'confirm_password'].includes(event.target.name)) {
     form.elements.confirm_password.setCustomValidity('');
+  }
+  if (form && event.target.name === 'password') {
+    // Visual guide only; the server enforces the real password rules.
+    const value = event.target.value;
+    const score =
+      Number(value.length >= 8) +
+      Number(value.length >= 12) +
+      Number(/[A-Z]/.test(value) && /[a-z]/.test(value)) +
+      Number(/[^A-Za-z]/.test(value));
+    form
+      .querySelector('[data-password-meter]')
+      ?.setAttribute('data-score', value ? String(score) : '0');
   }
 });
 
@@ -566,6 +711,27 @@ document.addEventListener('click', async (event) => {
   if (handlePasswordToggle(event)) {
     return;
   }
+  if (event.target.closest('[data-open-notifications]')) {
+    getElement('.user-menu')?.removeAttribute('open');
+    notificationCenter.open();
+    return;
+  }
+  if (event.target.closest('[data-sidebar-open]')) {
+    openSidebar();
+    return;
+  }
+  if (event.target.closest('[data-sidebar-close]')) {
+    closeSidebar();
+    return;
+  }
+  if (event.target.closest('[data-sidebar-collapse]')) {
+    setCollapsed(!sidebar.classList.contains('is-collapsed'));
+    return;
+  }
+  const menu = getElement('.user-menu[open]');
+  if (menu && !menu.contains(event.target)) {
+    menu.removeAttribute('open');
+  }
   const sectionLink = event.target.closest('[data-home-target]');
   if (sectionLink) {
     const section = document.getElementById(sectionLink.dataset.homeTarget);
@@ -602,11 +768,7 @@ document.addEventListener('click', async (event) => {
     user = null;
     go('home');
   } catch (err) {
-    getElement('#toast').textContent = err.message;
-    getElement('#toast').className = 'show bad';
-    setTimeout(() => {
-      getElement('#toast').className = '';
-    }, 4000);
+    toast(err.message, { tone: 'error' });
     button.disabled = false;
   }
 });
@@ -615,16 +777,31 @@ const savedTheme = localStorage.getItem('ll_theme');
 if (savedTheme === 'dark' || savedTheme === 'light') {
   theme.dataset.theme = savedTheme;
 }
-getElement('#theme').addEventListener('click', () => {
-  const current =
+function effectiveTheme() {
+  return (
     theme.dataset.theme ||
-    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  theme.dataset.theme = current === 'dark' ? 'light' : 'dark';
+    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  );
+}
+function paintThemeButton() {
+  const dark = effectiveTheme() === 'dark';
+  const button = getElement('#theme');
+  button.innerHTML = icon(dark ? 'sun' : 'moon', { size: 18 });
+  button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+}
+paintThemeButton();
+getElement('#theme').addEventListener('click', () => {
+  theme.classList.add('theme-switching');
+  theme.dataset.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
   localStorage.setItem('ll_theme', theme.dataset.theme);
+  paintThemeButton();
+  setTimeout(() => theme.classList.remove('theme-switching'), 400);
+  window.dispatchEvent(new Event('lifelink:theme-changed'));
 });
 
 async function start() {
-  getElement('#view').innerHTML = '<p class="empty" role="status">Loading LifeLink…</p>';
+  getElement('#view').innerHTML =
+    '<div class="boot" role="status"><span class="brand-mark lg" aria-hidden="true"></span><span>Loading LifeLink…</span></div>';
   const [session, publicStats, bloodTypes] = await Promise.allSettled([
     api('/auth/me'),
     api('/feed/stats'),
@@ -642,6 +819,7 @@ async function start() {
     types = bloodTypes.value;
   }
   window.addEventListener('hashchange', render);
+  paintLiveStatus();
   window.addEventListener('focus', refreshUnreadCount);
   document.addEventListener('visibilitychange', refreshUnreadCount);
   setInterval(() => {
@@ -657,3 +835,17 @@ async function start() {
   }
 }
 start();
+
+// Keep only one dock menu open; close on outside click or Escape.
+document.addEventListener('click', event => {
+  const group = event.target.closest('.dock-group');
+  document.querySelectorAll('.dock-group[open]').forEach(menu => {
+    if (menu !== group || event.target.closest('.dock-pop a')) menu.open = false;
+  });
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') document.querySelectorAll('.dock-group[open]').forEach(menu => {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
+});

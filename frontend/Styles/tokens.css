@@ -1,0 +1,284 @@
+/* =========================================================
+   LifeLink Design System
+   Identity: Burgundy, Warm Ivory & Champagne
+   ========================================================= */
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+  --font: ui-sans-serif, -apple-system, BlinkMacSystemFont,
+    'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI',
+    Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --font-display: ui-sans-serif, -apple-system,
+    BlinkMacSystemFont, 'SF Pro Display',
+    'Segoe UI Variable Display', 'Segoe UI',
+    Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono',
+    'Segoe UI Mono', Menlo, Consolas, monospace;
+
+  /* Brand */
+  --red: #8b1538;
+  --red-600: #74102e;
+  --red-700: #5c0c24;
+  --red-400: #c94b65;
+  --red-soft: #f8e5e9;
+  --red-tint: rgba(139, 21, 56, 0.08);
+
+  --navy: #29151d;
+  --navy-2: #3d232d;
+  --navy-3: #50313e;
+
+  --champagne: #d4b896;
+  --gold: #a17b4e;
+
+  /* Surfaces */
+  --bg: #f5f1e8;
+  --bg-2: #ede7dc;
+  --surface: #ffffff;
+  --surface-2: #faf7f2;
+  --surface-3: #eae3d8;
+
+  --glass: rgba(250, 247, 242, 0.82);
+  --glass-line: rgba(139, 21, 56, 0.08);
+
+  /* Text */
+  --ink: #292125;
+  --ink-2: #51434a;
+  --mute: #74666c;
+  --faint: #84767c;
+  --on-red: #ffffff;
+
+  /* Lines */
+  --line: rgba(81, 52, 63, 0.10);
+  --line-2: rgba(81, 52, 63, 0.18);
+  --focus: #9b6537;
+
+  /* Status */
+  --ok: #237a58;
+  --ok-soft: #e4f3e9;
+
+  --warn: #b56a0c;
+  --warn-soft: #fff0d9;
+
+  --info: #426e83;
+  --info-soft: #e5eff3;
+
+  --sos: #c41230;
+  --urgent: #d65b19;
+  --normal: #426e83;
+  --muted-tone: #9b8e94;
+
+  /* Shape */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-full: 999px;
+
+  /* Shadows */
+  --shadow-xs:
+    0 1px 2px rgba(41, 21, 29, 0.06);
+
+  --shadow-sm:
+    0 1px 2px rgba(41, 21, 29, 0.05),
+    0 4px 12px -4px rgba(41, 21, 29, 0.08);
+
+  --shadow-md:
+    0 2px 4px rgba(41, 21, 29, 0.04),
+    0 12px 32px -12px rgba(41, 21, 29, 0.18);
+
+  --shadow-lg:
+    0 4px 8px rgba(41, 21, 29, 0.04),
+    0 28px 64px -24px rgba(41, 21, 29, 0.28);
+
+  --shadow-red:
+    0 10px 30px -10px rgba(139, 21, 56, 0.35);
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --t-fast: 140ms;
+  --t: 240ms;
+  --t-slow: 520ms;
+
+  /* Layout */
+  --sidebar: 264px;
+  --sidebar-rail: 76px;
+  --topbar: 64px;
+  --content: 1320px;
+  --gutter: clamp(16px, 3vw, 36px);
+
+  /* Legacy aliases */
+  --blood: var(--red);
+  --blood-soft: var(--red-soft);
+  --card: var(--surface);
+}
+
+
+/* =========================================================
+   DARK MODE — Automatic operating system preference
+   ========================================================= */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    /* Brand */
+    --red: #d94a64;
+    --red-600: #b83250;
+    --red-700: #96233e;
+    --red-400: #f27a90;
+
+    --red-soft: rgba(217, 74, 100, 0.15);
+    --red-tint: rgba(217, 74, 100, 0.10);
+
+    --navy: #200f15;
+    --navy-2: #29151d;
+    --navy-3: #3d232d;
+
+    --champagne: #d4b896;
+    --gold: #c6a477;
+
+    /* Surfaces */
+    --bg: #200f15;
+    --bg-2: #29151d;
+    --surface: #321c24;
+    --surface-2: #3d232d;
+    --surface-3: #4a2c38;
+
+    --glass: rgba(50, 28, 36, 0.85);
+    --glass-line: rgba(212, 184, 150, 0.10);
+
+    /* Text */
+    --ink: #f7ede2;
+    --ink-2: #e0c9bc;
+    --mute: #bca5a8;
+    --faint: #aa9098;
+    --on-red: #ffffff;
+
+    /* Lines */
+    --line: rgba(212, 184, 150, 0.10);
+    --line-2: rgba(212, 184, 150, 0.18);
+    --focus: #d4b896;
+
+    /* Status */
+    --ok: #65c99a;
+    --ok-soft: rgba(101, 201, 154, 0.12);
+
+    --warn: #e8b45f;
+    --warn-soft: rgba(232, 180, 95, 0.13);
+
+    --info: #8cbac9;
+    --info-soft: rgba(140, 186, 201, 0.14);
+
+    --sos: #ff526b;
+    --urgent: #ff9a62;
+    --normal: #8cbac9;
+    --muted-tone: #aa9098;
+
+    /* Shadows */
+    --shadow-xs:
+      0 1px 2px rgba(0, 0, 0, 0.25);
+
+    --shadow-sm:
+      0 1px 2px rgba(0, 0, 0, 0.35),
+      0 4px 14px -6px rgba(0, 0, 0, 0.45);
+
+    --shadow-md:
+      0 2px 6px rgba(0, 0, 0, 0.30),
+      0 16px 36px -14px rgba(0, 0, 0, 0.55);
+
+    --shadow-lg:
+      0 4px 10px rgba(0, 0, 0, 0.30),
+      0 30px 70px -24px rgba(0, 0, 0, 0.65);
+
+    --shadow-red:
+      0 10px 30px -10px rgba(217, 74, 100, 0.30);
+  }
+}
+
+
+/* =========================================================
+   DARK MODE — Manually selected by the user
+   ========================================================= */
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Brand */
+  --red: #d94a64;
+  --red-600: #b83250;
+  --red-700: #96233e;
+  --red-400: #f27a90;
+
+  --red-soft: rgba(217, 74, 100, 0.15);
+  --red-tint: rgba(217, 74, 100, 0.10);
+
+  --navy: #200f15;
+  --navy-2: #29151d;
+  --navy-3: #3d232d;
+
+  --champagne: #d4b896;
+  --gold: #c6a477;
+
+  /* Surfaces */
+  --bg: #200f15;
+  --bg-2: #29151d;
+  --surface: #321c24;
+  --surface-2: #3d232d;
+  --surface-3: #4a2c38;
+
+  --glass: rgba(50, 28, 36, 0.85);
+  --glass-line: rgba(212, 184, 150, 0.10);
+
+  /* Text */
+  --ink: #f7ede2;
+  --ink-2: #e0c9bc;
+  --mute: #bca5a8;
+  --faint: #aa9098;
+  --on-red: #ffffff;
+
+  /* Lines */
+  --line: rgba(212, 184, 150, 0.10);
+  --line-2: rgba(212, 184, 150, 0.18);
+  --focus: #d4b896;
+
+  /* Status */
+  --ok: #65c99a;
+  --ok-soft: rgba(101, 201, 154, 0.12);
+
+  --warn: #e8b45f;
+  --warn-soft: rgba(232, 180, 95, 0.13);
+
+  --info: #8cbac9;
+  --info-soft: rgba(140, 186, 201, 0.14);
+
+  --sos: #ff526b;
+  --urgent: #ff9a62;
+  --normal: #8cbac9;
+  --muted-tone: #aa9098;
+
+  /* Shadows */
+  --shadow-xs:
+    0 1px 2px rgba(0, 0, 0, 0.25);
+
+  --shadow-sm:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 4px 14px -6px rgba(0, 0, 0, 0.45);
+
+  --shadow-md:
+    0 2px 6px rgba(0, 0, 0, 0.30),
+    0 16px 36px -14px rgba(0, 0, 0, 0.55);
+
+  --shadow-lg:
+    0 4px 10px rgba(0, 0, 0, 0.30),
+    0 30px 70px -24px rgba(0, 0, 0, 0.65);
+
+  --shadow-red:
+    0 10px 30px -10px rgba(217, 74, 100, 0.30);
+}

@@ -2,63 +2,70 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>LifeLink | Give blood. Share medicine. Save lives.</title>
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <meta name="theme-color" content="#0b1426" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f8fb" media="(prefers-color-scheme: light)" />
     <meta
       name="description"
       content="LifeLink connects blood donors and medicine donors with the people who need them, with every donation checked by an admin."
     />
-    <link rel="stylesheet" href="/styles/lifelink.css" />
-    <link rel="stylesheet" href="/styles/workspace.css" />
     <link rel="stylesheet" href="/assets/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="/styles/map.css" />
-    <link rel="stylesheet" href="/styles/theme.css" />
+    <link rel="stylesheet" href="/styles/tokens.css" />
+    <link rel="stylesheet" href="/styles/base.css" />
+    <link rel="stylesheet" href="/styles/components.css" />
+    <link rel="stylesheet" href="/styles/shell.css" />
     <link rel="stylesheet" href="/styles/home.css" />
-    <link rel="stylesheet" href="/styles/community.css" />
-    <link rel="stylesheet" href="/styles/profile.css" />
-    <link rel="stylesheet" href="/styles/password.css" />
+    <link rel="stylesheet" href="/styles/dashboard.css" />
+    <link rel="stylesheet" href="/styles/inventory.css" />
+    <link rel="stylesheet" href="/styles/map.css" />
     <link rel="stylesheet" href="/styles/scanner.css" />
-    <link rel="stylesheet" href="/styles/network.css" />
-    <link rel="stylesheet" href="/styles/polish.css" />
-    <link rel="stylesheet" href="/styles/email.css" />
+    <link rel="stylesheet" href="/styles/community.css" />
+    <link rel="stylesheet" href="/styles/workspace.css" />
+    <link rel="stylesheet" href="/styles/dock.css" />
   </head>
   <body>
     <a class="skip-link" href="#view">Skip to content</a>
-    <header class="top">
-      <a class="brand" href="#/home" aria-label="LifeLink home"
-        ><span class="drop"></span>LifeLink</a
-      >
-      <nav id="public-nav" aria-label="Community"></nav>
-      <div class="tools">
-        <button
-          class="icon"
-          id="theme"
-          aria-label="Toggle dark mode"
-          title="Dark / light"
-        >
-          &#9680;
-        </button>
-        <div id="who"></div>
-      </div>
-    </header>
-    <div class="app-shell">
-      <aside id="workspace-nav" class="workspace-nav" hidden>
-        <div class="workspace-label">Your workspace</div>
-        <p id="workspace-role"></p>
-        <nav id="nav" aria-label="Workspace"></nav>
-        <div class="workspace-note">
-          <span class="connection-mark" aria-hidden="true"></span>Every connection counts.
+    <div class="shell">
+      <aside id="workspace-nav" class="sidebar" aria-label="Workspace" hidden>
+        <div class="sidebar-head">
+          <a class="brand" href="#/home" aria-label="LifeLink home"
+            ><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">LifeLink</span></a
+          >
+          <button class="icon-btn sidebar-collapse" type="button" data-sidebar-collapse aria-label="Collapse sidebar" aria-expanded="true"></button>
+        </div>
+        <p id="workspace-role" class="sidebar-role"></p>
+        <nav id="nav" aria-label="Workspace pages"></nav>
+        <div class="sidebar-foot">
+          <span class="pulse-mark" aria-hidden="true"></span><span class="sidebar-foot-text">Every connection counts.</span>
         </div>
       </aside>
-      <main id="view" tabindex="-1"></main>
+      <div class="sidebar-scrim" data-sidebar-close hidden></div>
+      <div class="shell-main">
+        <header class="top">
+          <button class="icon-btn menu-btn" type="button" data-sidebar-open aria-label="Open navigation" aria-controls="workspace-nav" aria-expanded="false" hidden></button>
+          <a class="brand top-brand" href="#/home" aria-label="LifeLink home"
+            ><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">LifeLink</span></a
+          >
+          <nav id="public-nav" aria-label="Community"></nav>
+          <div class="tools">
+            <button class="search-trigger" type="button" data-open-search aria-label="Search LifeLink (Ctrl K)"></button>
+            <span id="live-status" class="live-status" role="status" aria-live="polite"></span>
+            <button class="icon-btn" id="theme" type="button" aria-label="Toggle dark mode" data-tip="Light / dark"></button>
+            <div id="who"></div>
+          </div>
+        </header>
+        <main id="view" tabindex="-1"></main>
+        <footer class="site-foot">
+          <span class="brand-mark sm" aria-hidden="true"></span>
+          <span><b>LifeLink</b> · Give blood. Share medicine. Save lives.</span>
+          <span class="mute">© 2026 LifeLink. All donations are admin-verified.</span>
+        </footer>
+      </div>
     </div>
-    <footer>
-      <b>LifeLink</b> · Give blood. Share medicine. Save lives.<br />© 2026 LifeLink. All
-      donations are admin-verified.
-    </footer>
 
-    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast-stack" aria-live="polite"></div>
 
     <script type="module" src="/scripts/app.js"></script>
   </body>

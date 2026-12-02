@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { watchUpdates } from './liveRefresh.js';
+import { icon } from './ui/icons.js';
 
 export function mountDonor(root, user, escapeHtml, onSessionExpired) {
   const labels = {
@@ -50,8 +51,8 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
     return actions;
   }
 
-  root.innerHTML = `<header class="donor-heading"><div class="eyebrow">Donor dashboard</div>
-    <h1>Welcome, ${escapeHtml(user.full_name)}</h1><p class="mute">Blood type ${escapeHtml(user.donor?.blood_type)}</p></header>
+  root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon('droplet', { size: 22 })}</span><div><div class="eyebrow">Donor dashboard</div>
+    <h1>Welcome, ${escapeHtml(user.full_name)}</h1><p class="mute">Blood type ${escapeHtml(user.donor?.blood_type)}</p></div></header>
     <p data-message role="status" hidden></p>
     <section data-panel class="card" aria-label="Donation eligibility"><p role="status">Loading eligibility…</p></section>
     <section><h2>Compatible blood requests</h2><div data-requests><p role="status">Loading requests…</p></div></section>

@@ -1,9 +1,10 @@
 import { api } from './api.js';
 import { watchUpdates } from './liveRefresh.js';
+import { icon } from './ui/icons.js';
 
 export function mountMedicineDonations(root, escapeHtml, onSessionExpired) {
-  root.innerHTML = `<header class="donor-heading"><div class="eyebrow">Donor dashboard</div>
-    <h1>Medicine donations</h1><p class="mute">Submit a batch for admin review and track its status here.</p></header>
+  root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon('pill', { size: 22 })}</span><div><div class="eyebrow">Donor dashboard</div>
+    <h1>Medicine donations</h1><p class="mute">Submit a batch for admin review and track its status here.</p></div></header>
     <section><h2>Open medicine appeals</h2><div data-appeals><p role="status">Loading appeals…</p></div></section>
     <section><h2>Donate medicine</h2>
       <form class="card" data-medicine-form>

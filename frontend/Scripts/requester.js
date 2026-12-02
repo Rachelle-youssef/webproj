@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { watchUpdates, hasDraft } from './liveRefresh.js';
 import { mountLocationPicker, openLocationEditor } from './locationPicker.js';
+import { icon } from './ui/icons.js';
 
 export function mountRequester(
   root,
@@ -17,9 +18,9 @@ export function mountRequester(
     .join('');
   const badge = (status, label = status) =>
     `<span class="pill ${escapeHtml(status)}">${escapeHtml(label)}</span>`;
-  root.innerHTML = `<header class="donor-heading"><div class="eyebrow">${user.role === 'hospital' ? 'Hospital' : 'Patient'} dashboard</div>
+  root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon('heart-pulse', { size: 22 })}</span><div><div class="eyebrow">${user.role === 'hospital' ? 'Hospital' : 'Patient'} dashboard</div>
     <h1>${section === 'medicine' ? 'Medicines' : 'Blood requests'}</h1>
-    <p class="mute">${section === 'medicine' ? 'Find available medicine and follow your requests through to handoff.' : 'Submit a hospital request and follow each unit received.'}</p></header>
+    <p class="mute">${section === 'medicine' ? 'Find available medicine and follow your requests through to handoff.' : 'Submit a hospital request and follow each unit received.'}</p></div></header>
     ${
       section !== 'medicine'
         ? `<section><h2>Request blood</h2><form class="card" data-submit="blood">

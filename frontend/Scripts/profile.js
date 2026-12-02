@@ -3,6 +3,7 @@ import { watchUpdates } from './liveRefresh.js';
 import { mountEmailPreferences } from './emailPreferences.js';
 import { mountLocationPicker } from './locationPicker.js';
 import { passwordField, resetPasswordVisibility } from './passwordFields.js';
+import { icon } from './ui/icons.js';
 
 const roleNames = {
   donor: 'Donor',
@@ -21,11 +22,11 @@ export function mountProfile(
 ) {
   root.classList.add('profile-page');
   root.innerHTML = `
-<header class="donor-heading">
+<header class="donor-heading page-head"><span class="page-icon">${icon('user', { size: 22 })}</span><div>
   <div class="eyebrow">Your LifeLink account</div>
   <h1>My account</h1>
   <p class="mute">Keep your details current and your account secure.</p>
-</header>
+</div></header>
 <p class="profile-load" data-profile-load role="status">Loading your account…</p>
 <div data-profile-content hidden>
   <section class="profile-summary" aria-label="Account details">

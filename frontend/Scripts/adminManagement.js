@@ -1,5 +1,8 @@
 import { api } from './api.js';
 import { watchUpdates, hasDraft } from './liveRefresh.js';
+import { createBloodInventory } from './bloodInventory.js';
+import { createMedicineInventory } from './medicineInventory.js';
+import { icon } from './ui/icons.js';
 
 export function mountAdminManagement(
   root,
@@ -78,12 +81,15 @@ export function mountAdminManagement(
       <label>Note (optional)<textarea name="note" maxlength="300"></textarea></label>
       <button class="btn" type="submit">Publish appeal</button>
     </form></details></section>`;
-  root.innerHTML = `<header class="donor-heading"><div class="eyebrow">Administration</div><h1>${config.title}</h1><p class="mute">${config.description}</p></header>
+  const pageIcons = { users: 'users', stock: 'droplets', calls: 'megaphone', inventory: 'package', audit: 'history' };
+  const pageTitle = section === 'stock' ? 'Blood inventory' : config.title;
+  root.innerHTML = `<header class="donor-heading page-head"><span class="page-icon">${icon(pageIcons[section], { size: 22 })}</span><div><div class="eyebrow">Administration</div><h1>${pageTitle}</h1><p class="mute">${config.description}</p></div>
+    ${section === 'inventory' ? `<a class="btn ghost" href="#/admin-scanner">${icon('scan-line', { size: 18 })}Scan a QR label</a>` : ''}</header>
     <p data-admin-message role="status" hidden></p>
-    ${section === 'stock' ? '<section aria-label="Current blood stock"><div data-stock-levels role="status">Loading stock…</div></section>' + stockForm : ''}
+    ${section === 'stock' ? '<section aria-label="Blood inventory" data-stock-levels><div class="sk sk-chart tall"></div></section>' + stockForm : ''}
+    ${section === 'inventory' ? '<section aria-label="Medicine inventory analytics" data-medicine-analytics></section>' : ''}
     ${section === 'calls' ? callForm : ''}
-    ${section === 'inventory' ? '<p><a class="btn ghost" href="#/admin-scanner">Scan a medicine QR label ↗</a></p>' : ''}
-    <section><h2>${section === 'stock' ? 'Movement history' : config.title}</h2>
+    <section data-history><h2>${section === 'stock' ? 'Movement history' : section === 'inventory' ? 'Batches' : config.title}</h2>
       <form data-admin-filter class="admin-filters">${config.filters}
         <label>Order<select name="sort"><option value="-created_at">Newest first</option><option value="created_at">Oldest first</option></select></label>
         <button class="btn ghost sm" type="submit">Apply filters</button>
@@ -141,8 +147,8 @@ export function mountAdminManagement(
     }
     if (section === 'stock') {
       const change = Number(row.change_units);
-      return `<article class="item admin-record"><div><h3>${escapeHtml(row.blood_type)} · ${change > 0 ? '+' : ''}${change} units</h3>
-        <p>${escapeHtml(row.reason)} · Movement #${id} · ${date(row.created_at)}</p>
+      return `<article class="item admin-record movement-row"><span class="move-delta ${change > 0 ? 'in' : 'out'}">${change > 0 ? '+' : ''}${change}</span><div><h3><span class="chip">${escapeHtml(row.blood_type)}</span> ${escapeHtml(row.reason)}</h3>
+        <p>Movement #${id} · ${date(row.created_at)}</p>
         <p class="mute">${escapeHtml(row.note || 'No note')}${row.created_by ? ' · ' + escapeHtml(row.created_by) : ''}</p>
         ${row.donation_id ? `<small>Donation #${Number(row.donation_id)}</small>` : ''}${row.request_id ? `<small>Request #${Number(row.request_id)}</small>` : ''}</div></article>`;
     }
@@ -152,23 +158,21 @@ export function mountAdminManagement(
       <small>Created ${date(row.created_at)}</small></div><div class="acts">${badge(row.status)}
       ${row.status === 'open' ? confirm('Close appeal', 'Donors will no longer be able to link new medicine donations to this appeal.', 'close', id) : ''}</div></article>`;
     }
-    if (section === 'inventory') {
-      return `<article class="item med admin-record"><div><h3>${escapeHtml(row.name)}</h3>
-      <p>Batch #${id} · Donor #${Number(row.donor_id)} · ${Number(row.quantity_available)} available of ${Number(row.quantity_donated)} donated</p>
-      <p class="mute">Expires ${escapeHtml(row.expiry_date)}${row.call_id ? ' · Appeal #' + Number(row.call_id) : ''}</p>
-      ${row.description ? `<p>${escapeHtml(row.description)}</p>` : ''}${row.admin_note ? `<p class="mute">Admin note — ${escapeHtml(row.admin_note)}</p>` : ''}</div>
-      <div class="acts">${badge(row.status)}${row.status === 'approved' ? `<a class="btn ghost sm" href="/api/v1/medicines/${id}/qr" target="_blank" rel="noopener">View QR label</a>` : ''}
-      ${row.status === 'pending' ? '<a class="btn ghost sm" href="#/admin-medicines">Open medicine review</a>' : ''}</div></article>`;
-    }
     return `<article class="item admin-record"><div><h3>${escapeHtml(row.action)}</h3><p>Event #${id} · ${date(row.created_at)}</p>
       <p class="mute">${row.user_id ? 'Account #' + Number(row.user_id) : 'Unauthenticated'} · ${escapeHtml(row.entity || 'No entity')}${row.entity_id ? ' #' + Number(row.entity_id) : ''}</p></div></article>`;
   }
   async function loadList(quiet = false) {
-    rows.innerHTML = '<p role="status">Loading…</p>';
+    if (!quiet) {
+      rows.innerHTML =
+        '<p class="sr-only" role="status">Loading…</p>' +
+        '<div class="skeleton-list" aria-hidden="true">' +
+        '<div class="sk sk-row"></div>'.repeat(4) +
+        '</div>';
+    }
     const query = new URLSearchParams({
       ...filters,
       page,
-      limit: 10
+      limit: section === 'inventory' ? 24 : 10
     });
     const { data, meta } = await api(config.path + '?' + query, {
       includeMeta: true
@@ -186,18 +190,24 @@ export function mountAdminManagement(
       return loadList();
     }
     if (quiet && hasDraft(rows)) throw new Error('Live refresh deferred during editing.');
+    const body =
+      section === 'inventory' ? medicines.cards(data) : data.map(renderRow).join('');
     rows.innerHTML =
-      `<p class="mute">${Number(meta.total)} result(s)</p>` +
-      (data.map(renderRow).join('') ||
-        '<p class="empty">No records match these filters.</p>') +
+      `<p class="mute result-count">${Number(meta.total)} result(s)</p>` +
+      (body ||
+        `<div class="empty-state">${icon('inbox', { size: 28 })}<b>No records match these filters.</b><span>Try clearing a filter.</span></div>`) +
       (meta.pages > 1
         ? `<div class="acts donor-pages">${meta.page > 1 ? `<button class="btn ghost sm" data-admin-page="${meta.page - 1}">Previous</button>` : ''}
         <span>Page ${Number(meta.page)} of ${Number(meta.pages)}</span>${meta.page < meta.pages ? `<button class="btn ghost sm" data-admin-page="${meta.page + 1}">Next</button>` : ''}</div>`
         : '');
+    medicines?.afterRender();
   }
+  let inventory = null;
   async function loadStock() {
     const data = await api('/blood-stock').catch((error) => {
       if (root.isConnected) {
+        inventory?.dispose();
+        inventory = null;
         root.querySelector('[data-stock-levels]').innerHTML =
           `<p class="empty" role="alert">${escapeHtml(error.message)}</p>`;
       }
@@ -206,8 +216,13 @@ export function mountAdminManagement(
     if (!root.isConnected) {
       return;
     }
-    root.querySelector('[data-stock-levels]').innerHTML =
-      `<div class="bloodgrid">${data.map((item) => `<div class="bt"><strong>${escapeHtml(item.blood_type)}</strong><small>${Number(item.units_available)} units</small></div>`).join('')}</div>`;
+    if (!inventory) {
+      inventory = createBloodInventory(root.querySelector('[data-stock-levels]'), {
+        escapeHtml,
+        onSessionExpired
+      });
+    }
+    inventory.update(data);
   }
   async function run(operation) {
     if (busy) {
@@ -343,8 +358,43 @@ export function mountAdminManagement(
       });
     }
   });
+  // Medicine inventory: analytics, page refinements and a detail panel.
+  const medicines =
+    section === 'inventory'
+      ? createMedicineInventory(root, {
+          escapeHtml,
+          onSessionExpired,
+          onStatus(status) {
+            if (busy) return;
+            filterForm.elements.status.value = status;
+            filters = { ...filters, status };
+            if (!status) delete filters.status;
+            page = 1;
+            run(loadList);
+            root.querySelector('[data-history]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          }
+        })
+      : null;
+  // Filters handed over in the address (from global search): ?q=…, ?blood_type_id=…
+  const handed = new URLSearchParams(location.hash.split('?')[1] || '');
+  for (const [key, value] of handed) {
+    const control = filterForm.elements[key];
+    if (control && value) {
+      control.value = value.slice(0, 100);
+      filters[key] = control.value;
+    }
+  }
+  root.addEventListener('inventory:filter', (event) => {
+    if (busy) return;
+    filterForm.elements.blood_type_id.value = event.detail;
+    filters = { ...filters, blood_type_id: event.detail };
+    page = 1;
+    run(loadList);
+    root.querySelector('[data-history]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
   run(() => (section === 'stock' ? Promise.all([loadList(), loadStock()]) : loadList()));
-  return watchUpdates(
+  medicines?.loadAnalytics();
+  const stopLive = watchUpdates(
     root,
     async () => {
       busy = true;
@@ -352,6 +402,7 @@ export function mountAdminManagement(
         button.disabled = true;
       });
       try {
+        medicines?.loadAnalytics();
         await (section === 'stock'
           ? Promise.all([loadList(true), loadStock()])
           : loadList(true));
@@ -364,4 +415,9 @@ export function mountAdminManagement(
     },
     () => busy || hasDraft(rows)
   );
+  return () => {
+    stopLive();
+    inventory?.dispose();
+    medicines?.dispose();
+  };
 }
