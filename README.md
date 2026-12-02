@@ -13,7 +13,7 @@ LifeLink is a blood and medicine donation platform built for Web Programming I. 
 - Nodemailer for email verification, password recovery and optional notification emails.
 - Swagger API documentation, input validation, role checks, rate limiting and automated tests.
 - ESLint, cached Swagger documentation and a GitHub CodeQL security-scanning workflow.
-- Redesigned role workspaces, a command palette, notification drawer and visual blood/medicine inventories. See [REDESIGN-GUIDE.md](REDESIGN-GUIDE.md) for details and display limits.
+- Redesigned role workspaces, a command palette, notification drawer and visual blood/medicine inventories. See [REDESIGN-GUIDE.md](docs/REDESIGN-GUIDE.md) for details and display limits.
 
 Accepting a blood offer arranges collection. Blood is counted only when an administrator records physical collection. Medicine becomes available after review, and stock decreases when dispensing is recorded.
 
@@ -125,7 +125,7 @@ The default `MAIL_MODE=preview` creates private HTML/JSON emails in `backend/.ma
 
 Password recovery and email verification are available from the website. Notification emails require a verified address and the relevant preference enabled in **My account**. Urgent donor alerts have a separate preference. Email failure does not undo a saved request or donation.
 
-See [EMAIL-GUIDE.md](EMAIL-GUIDE.md) for SMTP configuration, local previews, preferences and delivery recovery commands.
+See [EMAIL-GUIDE.md](docs/EMAIL-GUIDE.md) for SMTP configuration, local previews, preferences and delivery recovery commands.
 
 ## Live updates
 
@@ -133,7 +133,7 @@ Signed-in tabs connect to `/api/live` with their existing session. Public pages 
 
 Session checks protect private updates. The client reconnects after interruptions and retains REST, focus, manual and periodic fallback refresh. Deployments using HTTPS use `wss://` and must support WebSocket upgrades.
 
-See [WEBSOCKET-GUIDE.md](WEBSOCKET-GUIDE.md) for implementation files, supported updates, draft protection and deployment considerations.
+See [WEBSOCKET-GUIDE.md](docs/WEBSOCKET-GUIDE.md) for implementation files, supported updates, draft protection and deployment considerations.
 
 ## Map and hospital locations
 
@@ -145,7 +145,7 @@ The map shows approved open requests with explicit hospital pins inside Lebanon.
 
 Run `npm run lint` from `backend/` to check application JavaScript. Backend code, browser code and tests use separate globals. Swagger documentation is cached for ten minutes. The CodeQL workflow scans source code on GitHub; it does not run lint or the test suite.
 
-See [QUALITY-GUIDE.md](QUALITY-GUIDE.md) for the commands and checks.
+See [QUALITY-GUIDE.md](docs/QUALITY-GUIDE.md) for the commands and checks.
 
 ## Tests
 
