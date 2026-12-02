@@ -1,4 +1,13 @@
 'use strict';
+const SCREENING = {
+  age: 'yes',
+  weight: 'yes',
+  well: 'yes',
+  recent_donation: 'no',
+  travel: 'no',
+  tattoo: 'no',
+  medication: 'no'
+};
 
 // This expanded lifecycle suite exceeds 300 requests on one in-memory app.
 // Keep production defaults unchanged; dedicated security tests cover rate limits.
@@ -72,9 +81,10 @@ const offer = (agent, requestId) =>
     .set(CSRF)
     .send(
       requestId === undefined
-        ? {}
+        ? { screening: SCREENING }
         : {
-            request_id: requestId
+            request_id: requestId,
+            screening: SCREENING
           }
     );
 const accept = (id) =>
@@ -255,7 +265,8 @@ describe('invitations', () => {
           .patch(`/api/v1/blood-donations/${a.id}/respond`)
           .set(CSRF)
           .send({
-            accept: true
+            accept: true,
+            screening: SCREENING
           })
       ).status
     ).toBe(404);
@@ -265,7 +276,8 @@ describe('invitations', () => {
           .patch(`/api/v1/blood-donations/${a.id}/respond`)
           .set(CSRF)
           .send({
-            accept: true
+            accept: true,
+            screening: SCREENING
           })
       ).body.data.status
     ).toBe('pending');
@@ -578,7 +590,8 @@ describe('acceptance before physical collection', () => {
     ).body.data.id;
     expect((await accept(id)).status).toBe(409);
     await agent.patch(`/api/v1/blood-donations/${id}/respond`).set(CSRF).send({
-      accept: true
+      accept: true,
+      screening: SCREENING
     });
     expect((await completeOnly(id)).status).toBe(409);
     expect((await accept(id)).status).toBe(200);

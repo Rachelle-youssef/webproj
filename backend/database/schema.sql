@@ -165,6 +165,8 @@ CREATE TABLE blood_donations (
   updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   accepted_at DATETIME NULL, -- offer acceptance; reviewed_at records completion/cancellation
+  screening_status ENUM('ready','review') NULL,
+  screening_at DATETIME NULL,
   CONSTRAINT uq_blood_donations_request_donor UNIQUE (request_id, donor_id),  -- one answer per donor per request
   CONSTRAINT fk_blood_donations_donor       FOREIGN KEY (donor_id)    REFERENCES users (id),
   CONSTRAINT fk_blood_donations_request     FOREIGN KEY (request_id)  REFERENCES blood_requests (id),

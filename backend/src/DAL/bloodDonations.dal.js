@@ -10,7 +10,7 @@ const { ConflictError } = require('../shared/errors');
 const { AuditEntryDTO } = require('../DTO/audit.dto');
 const { DonationDTO } = require('../DTO/blood.dto');
 const COLUMNS = `
-  d.id, d.status, d.admin_note, d.reviewed_by, d.created_at, d.accepted_at, d.reviewed_at,
+  d.id, d.status, d.admin_note, d.reviewed_by, d.created_at, d.accepted_at, d.reviewed_at, d.screening_status, d.screening_at,
   d.donor_id, du.full_name AS donor_name, dbt.label AS donor_blood_type,
   d.request_id, r.hospital_name AS request_hospital, r.city AS request_city,
   rbt.label AS request_blood_type, r.urgency AS request_urgency, r.status AS request_status`;
@@ -90,14 +90,15 @@ async function create({
   donorId,
   requestId,
   status,
+  screeningStatus = null,
   notices = [],
   adminNotice = null,
   auditEntry = null
 }) {
   const id = await db.transaction(async (conn) => {
     const { insertId } = await db.query(
-      'INSERT INTO blood_donations (donor_id, request_id, status) VALUES (?, ?, ?)',
-      [donorId, requestId, status],
+      'INSERT INTO blood_donations (donor_id, request_id, status, screening_status, screening_at) VALUES (?, ?, ?, ?, IF(? IS NULL, NULL, UTC_TIMESTAMP()))',
+      [donorId, requestId, status, screeningStatus, screeningStatus],
       conn
     );
     await notifications.create(notices, conn);
@@ -119,11 +120,18 @@ async function create({
 }
 
 /** The donor's answer to an invitation: invited -> pending (donor agreed) or declined; admin acceptance is separate. */
-async function respond({ donationId, donorId, status, notices, adminNotice }) {
+async function respond({
+  donationId,
+  donorId,
+  status,
+  screeningStatus,
+  notices,
+  adminNotice
+}) {
   await db.transaction(async (conn) => {
     const result = await db.query(
-      "UPDATE blood_donations SET status = ? WHERE id = ? AND donor_id = ? AND status = 'invited'",
-      [status, donationId, donorId],
+      "UPDATE blood_donations SET status = ?, screening_status = ?, screening_at = IF(? IS NULL, NULL, UTC_TIMESTAMP()) WHERE id = ? AND donor_id = ? AND status = 'invited'",
+      [status, screeningStatus, screeningStatus, donationId, donorId],
       conn
     );
     if (result.affectedRows !== 1) {
@@ -178,6 +186,7 @@ async function cancel({ donationId, note, reviewedBy, notices, auditEntry }) {
  */
 async function complete({
   donationId,
+  screeningReviewed = false,
   reviewedBy,
   donorId,
   donationDate,
@@ -190,13 +199,13 @@ async function complete({
   await db.transaction(async (conn) => {
     const result = await db.query(
       `UPDATE blood_donations SET status = 'completed', reviewed_by = ?, reviewed_at = UTC_TIMESTAMP()
-       WHERE id = ? AND status = 'accepted'`,
-      [reviewedBy, donationId],
+       WHERE id = ? AND status = 'accepted' AND (screening_status = 'ready' OR ? = TRUE)`,
+      [reviewedBy, donationId, screeningReviewed],
       conn
     );
     if (result.affectedRows !== 1) {
       throw new ConflictError(
-        'Only an accepted donation can be confirmed as physically received.'
+        'Only an accepted donation cleared by collection staff can be confirmed as physically received.'
       );
     }
     const updated = await db.query(
@@ -243,16 +252,19 @@ async function accept({ donationId, notices, auditEntry }) {
   return findById(donationId);
 }
 // Reuse the unique donor/request record and require a fresh admin decision.
-async function reopenWithdrawn(id, { donorId, requestId, notices, adminNotice }) {
+async function reopenWithdrawn(
+  id,
+  { donorId, requestId, screeningStatus, notices, adminNotice }
+) {
   return db.transaction(async (conn) => {
     const result = await db.query(
       `UPDATE blood_donations d JOIN blood_requests r ON r.id = d.request_id
        JOIN users u ON u.id = d.donor_id
-       SET d.status = 'pending', d.admin_note = NULL, d.accepted_at = NULL, d.reviewed_at = NULL
+       SET d.status = 'pending', d.admin_note = NULL, d.accepted_at = NULL, d.reviewed_at = NULL, d.screening_status = ?, d.screening_at = UTC_TIMESTAMP()
        WHERE d.id = ? AND d.donor_id = ? AND d.request_id = ? AND d.status = 'cancelled'
        AND d.admin_note = 'Withdrawn by the donor.' AND d.reviewed_by IS NULL
        AND r.status = 'open' AND u.is_active = TRUE`,
-      [id, donorId, requestId],
+      [screeningStatus, id, donorId, requestId],
       conn
     );
     if (result.affectedRows !== 1)

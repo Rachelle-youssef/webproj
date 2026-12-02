@@ -43,7 +43,7 @@ router.patch(
 router.patch(
   '/:id/confirm',
   requireRole('admin'),
-  validate(rules.idOnly),
+  validate(rules.confirmDonation),
   controller.confirm
 );
 router.patch(

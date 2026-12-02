@@ -21,6 +21,8 @@
     "db:seed": "node scripts/seed-demo.js",
     "db:migrate:acceptance": "node scripts/migrate-acceptance.js",
     "db:migrate:acceptance:test": "node scripts/migrate-acceptance.js --test",
+    "db:migrate:screening": "node scripts/migrate-screening.js",
+    "db:migrate:screening:test": "node scripts/migrate-screening.js --test",
     "db:migrate:sessions": "node scripts/migrate-sessions.js",
     "db:migrate:sessions:test": "node scripts/migrate-sessions.js --test",
     "db:migrate:hospital-pins": "node scripts/migrate-hospital-pins.js",

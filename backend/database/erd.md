@@ -92,6 +92,8 @@ erDiagram
         int request_id FK "NULL for an independent offer"
         enum status "invited, pending, accepted, completed, declined, cancelled"
         datetime accepted_at
+        enum screening_status "ready, review; NULL for legacy/invited records"
+        datetime screening_at
         varchar admin_note
         int reviewed_by FK
     }

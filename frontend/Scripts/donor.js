@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { watchUpdates } from './liveRefresh.js';
 import { icon } from './ui/icons.js';
+import { createRequiredScreening } from './requiredScreening.js';
 
 export function mountDonor(root, user, escapeHtml, onSessionExpired) {
   const labels = {
@@ -61,6 +62,7 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
   const requests = root.querySelector('[data-requests]');
   const donations = root.querySelector('[data-donations]');
   const message = root.querySelector('[data-message]');
+  const screening = createRequiredScreening(escapeHtml, onSessionExpired);
   let requestsPage = 1;
   let donationsPage = 1;
   let busy = false;
@@ -97,8 +99,8 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
       panel.innerHTML = error(eligibility);
     } else {
       const value = eligibility.value;
-      panel.innerHTML = `<h2>${eligible ? 'Eligible to offer blood' : 'Waiting period active'}</h2>
-        <p class="mute">${eligible ? 'You can offer to help a compatible request or donate to the blood bank.' : `Next eligible date ${escapeHtml(value.next_eligible_date)} · ${Number(value.days_remaining)} day(s) remaining.`}</p>
+      panel.innerHTML = `<h2>${eligible ? 'Donation waiting period complete' : 'Waiting period active'}</h2>
+        <p class="mute">${eligible ? 'Complete the required pre-check when you offer blood or accept an invitation. Collection staff confirm final eligibility.' : `Next eligible date ${escapeHtml(value.next_eligible_date)} · ${Number(value.days_remaining)} day(s) remaining.`}</p>
         ${eligible ? button('Offer to the blood bank', 'independent') : ''}`;
     }
     if (open.status === 'rejected') {
@@ -128,6 +130,7 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
             (row) => `<article class="item">
         <div><b>${escapeHtml(row.request?.hospital_name || 'Blood bank')}</b>
           <p class="mute">Donation #${Number(row.id)} · ${escapeHtml(row.created_at?.slice(0, 10))}</p>
+          ${row.screening?.status === 'review' && ['pending', 'accepted'].includes(row.status) ? '<p class="mute">Your pre-check needs staff review before collection.</p>' : ''}
           ${row.admin_note ? `<p class="mute">${escapeHtml(row.admin_note)}</p>` : ''}</div>
         <div class="acts">${badge(row.status)}
           ${donationActions(row, eligible)}</div>
@@ -155,10 +158,15 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
       } else if (action === 'donations-page') {
         donationsPage = id;
       } else if (action === 'offer' || action === 'independent') {
+        const answers = await screening.open(
+          action === 'independent' ? 'Send blood-bank offer' : 'Send donation offer'
+        );
+        if (!answers) return;
         let offer = {};
         if (action === 'offer') {
           offer = { request_id: id };
         }
+        offer.screening = answers;
         await api('/blood-donations', { method: 'POST', body: offer });
         donationsPage = 1;
         showMessage('Offer sent. An admin will review it.');
@@ -169,10 +177,13 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
         showMessage('Offer withdrawn.');
       } else {
         const accept = action === 'accept';
+        const answers = accept ? await screening.open('Accept invitation') : null;
+        if (accept && !answers) return;
         await api('/blood-donations/' + id + '/respond', {
           method: 'PATCH',
           body: {
-            accept
+            accept,
+            ...(accept ? { screening: answers } : {})
           }
         });
         showMessage(
@@ -199,7 +210,7 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
     }
   });
   load();
-  return watchUpdates(
+  const stopLive = watchUpdates(
     root,
     async () => {
       busy = true;
@@ -217,4 +228,8 @@ export function mountDonor(root, user, escapeHtml, onSessionExpired) {
     },
     () => busy
   );
+  return () => {
+    stopLive();
+    screening.dispose();
+  };
 }

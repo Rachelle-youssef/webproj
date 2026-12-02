@@ -7,6 +7,7 @@ const requestsDAL = require('../DAL/bloodRequests.dal');
 const usersDAL = require('../DAL/users.dal');
 const config = require('../config');
 const rules = require('./bloodRules');
+const { assessScreening } = require('./donorScreening.bll');
 const requestRules = require('./bloodRequests.bll');
 const { today, addDays } = require('./dates');
 const { notice } = require('./notices');
@@ -51,9 +52,10 @@ async function eligibility(user) {
 }
 
 /** A donor offers blood for an open request, or to the blood bank (no request). */
-async function offer(user, { request_id }) {
+async function offer(user, { request_id, screening }) {
   const donor = await donorOrFail(user.id);
   ensureEligible(donor, today(config.timeZone));
+  const screeningStatus = assessScreening(screening);
   let request = null;
   let withdrawnOffer = null;
   if (request_id) {
@@ -89,6 +91,7 @@ async function offer(user, { request_id }) {
   }
   const input = {
     donorId: user.id,
+    screeningStatus,
     requestId: request ? request.id : null,
     status: 'pending',
     notices: request
@@ -165,7 +168,7 @@ async function invite(admin, requestId, { donor_id }, ip) {
 }
 
 /** The invited donor accepts (it becomes a pending donation) or declines. */
-async function respond(user, id, { accept }) {
+async function respond(user, id, { accept, screening }) {
   const donation = await donationOrFail(id);
   if (donation.donor.id !== user.id) {
     throw new NotFoundError('Donation not found.');
@@ -175,8 +178,10 @@ async function respond(user, id, { accept }) {
   }
   const request = await requestsDAL.findById(donation.request.id);
   const notices = [];
+  let screeningStatus = null;
   if (accept) {
     ensureEligible(await donorOrFail(user.id), today(config.timeZone));
+    screeningStatus = assessScreening(screening);
     if (request.status !== 'open') {
       throw new ConflictError('This request no longer needs donors.');
     }
@@ -193,6 +198,7 @@ async function respond(user, id, { accept }) {
     donationId: id,
     donorId: user.id,
     status: accept ? 'pending' : 'declined',
+    screeningStatus,
     notices,
     adminNotice: notice(
       'response',
@@ -293,7 +299,7 @@ async function accept(admin, id, ip) {
 }
 
 /** Records actual physical collection after screening; never just offer acceptance. */
-async function confirm(admin, id, ip) {
+async function confirm(admin, id, ip, screeningReviewed = false) {
   if (admin.role !== 'admin') {
     throw new ForbiddenError();
   }
@@ -301,6 +307,11 @@ async function confirm(admin, id, ip) {
   if (donation.status !== 'accepted') {
     throw new ConflictError(
       'Accept the offer first. Only an accepted donation can be confirmed as physically received.'
+    );
+  }
+  if (donation.screening.staff_review_required && screeningReviewed !== true) {
+    throw new ConflictError(
+      'Collection staff must review and clear this donor before confirming receipt. Confirm screening_reviewed only after that review.'
     );
   }
   const donor = await donorOrFail(donation.donor.id);
@@ -335,6 +346,7 @@ async function confirm(admin, id, ip) {
   );
   return donationsDAL.complete({
     donationId: id,
+    screeningReviewed,
     reviewedBy: admin.id,
     donorId: donor.id,
     donationDate: todayDate,

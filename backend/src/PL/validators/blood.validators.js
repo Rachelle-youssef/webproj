@@ -148,6 +148,9 @@ const invite = [
     .toInt()
 ];
 const offer = [
+  body('screening')
+    .exists()
+    .withMessage('complete the screening questions for this donation'),
   body('request_id')
     .optional({
       values: 'null'
@@ -160,6 +163,10 @@ const offer = [
 ];
 const respond = [
   id(),
+  body('screening')
+    .if((value, { req }) => req.body.accept === true)
+    .exists()
+    .withMessage('complete the screening questions before accepting'),
   body('accept')
     .isBoolean({
       strict: true
@@ -210,6 +217,13 @@ const listMovements = [
   ...listRules(['created_at'])
 ];
 const idOnly = [id()];
+const confirmDonation = [
+  id(),
+  body('screening_reviewed')
+    .optional()
+    .isBoolean({ strict: true })
+    .withMessage('must be true or false')
+];
 const updateLocation = [
   id(),
   body('latitude')
@@ -242,5 +256,6 @@ module.exports = {
   adjustStock,
   listMovements,
   idOnly,
+  confirmDonation,
   updateLocation
 };

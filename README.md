@@ -7,6 +7,7 @@ LifeLink is a blood and medicine donation platform built for Web Programming I. 
 - Registration, login, profiles, password changes and server-side sessions stored in MySQL.
 - Blood requests, compatible donor matching, offers, invitations, acceptance, collection and stock tracking.
 - Medicine donations, appeals, batch review, QR labels, requests and dispensing.
+- A current donor badge beside the profile name and a required pre-check for each blood offer or invitation acceptance, enforced by the API. See [donor features](docs/DONOR-FEATURES.md).
 - A Lebanon request map with hospital name/city search and reusable hospital locations.
 - Personal notifications, a community donation feed and administrative audit records.
 - Native WebSockets for live request statuses, offers, review queues, stock, medicine availability, map pins and summaries. Drafts and active forms are protected during background updates.
@@ -113,6 +114,7 @@ For an older database missing a feature's tables or columns, use the correspondi
 | Feature | Command |
 | --- | --- |
 | Blood-offer acceptance stage | `npm run db:migrate:acceptance` |
+| Required donation screening outcome and timestamp | `npm run db:migrate:screening` |
 | MySQL session storage | `npm run db:migrate:sessions` |
 | Explicit hospital request pins | `npm run db:migrate:hospital-pins` |
 | Email preferences, tokens and outbox | `npm run db:migrate:email` |

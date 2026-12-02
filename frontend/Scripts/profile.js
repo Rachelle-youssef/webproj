@@ -4,6 +4,7 @@ import { mountEmailPreferences } from './emailPreferences.js';
 import { mountLocationPicker } from './locationPicker.js';
 import { passwordField, resetPasswordVisibility } from './passwordFields.js';
 import { icon } from './ui/icons.js';
+import { mountDonorBadge } from './donorProfile.js';
 
 const roleNames = {
   donor: 'Donor',
@@ -32,7 +33,7 @@ export function mountProfile(
   <section class="profile-summary" aria-label="Account details">
     <span class="profile-avatar" data-profile-avatar aria-hidden="true"></span>
     <div class="profile-identity">
-      <h2 data-profile-name></h2>
+      <h2 class="profile-name-line"><span data-profile-name></span><span data-donor-badge hidden></span></h2>
       <p data-profile-email></p>
       <span class="pill" data-profile-role></span>
     </div>
@@ -153,6 +154,7 @@ export function mountProfile(
   const save = root.querySelector('[data-profile-save]');
   const passwordSave = root.querySelector('[data-password-save]');
   let profile;
+  let disposeDonorBadge;
   let locationPicker;
   let busy = false;
   let disposed = false;
@@ -204,6 +206,13 @@ export function mountProfile(
 
   function fillProfile(updated) {
     profile = updated;
+    if (updated.role === 'donor' && !disposeDonorBadge) {
+      disposeDonorBadge = mountDonorBadge(
+        root,
+        root.querySelector('[data-donor-badge]'),
+        onSessionExpired
+      );
+    }
     form.elements.full_name.closest('label').firstChild.textContent =
       updated.role === 'hospital' ? 'Hospital or clinic name' : 'Full name';
     if (updated.role === 'hospital' && !locationPicker) {
@@ -504,6 +513,7 @@ export function mountProfile(
     stopLive();
     disposed = true;
     disposeEmail();
+    disposeDonorBadge?.();
     locationPicker?.dispose();
     passwordForm.reset();
     form.removeEventListener('submit', saveProfile);

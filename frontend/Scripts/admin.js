@@ -225,14 +225,16 @@ export function mountAdmin(
       if (accept) {
         primary = button('Accept offer', 'accept-offer', id);
       } else if (collecting) {
-        primary = button('Confirm donation received', 'confirm-offer', id);
+        primary = row.screening?.staff_review_required
+          ? `<form data-action="confirm-offer" data-id="${id}"><label class="profile-checkbox"><input type="checkbox" name="screening_reviewed" required><span>Collection staff reviewed and cleared this donor.</span></label><button class="btn sm" type="submit">Confirm donation received</button></form>`
+          : button('Confirm donation received', 'confirm-offer', id);
       }
       const status = collecting ? 'Awaiting collection' : row.status;
       const cancelLabel =
         row.status === 'invited' ? 'Withdraw invitation' : 'Cancel offer';
       return `<article class="card review-card">${header('Donation', row.donor?.full_name || 'Donor', chip(row.donor?.blood_type || 'Blood', 'blood-type'))}
         <dl class="review-facts">${fact('Destination', escapeHtml(row.request?.hospital_name || 'Blood bank'))}${fact('Status', chip(status, row.status))}${fact('Offered', escapeHtml(row.created_at?.slice(0, 10) || '—'))}</dl>
-        ${accept || collecting ? `<p class="review-action-hint">${accept ? 'Accept to arrange collection. No blood is counted yet.' : 'Confirm only after the blood has been physically collected.'}</p>` : ''}${row.admin_note ? `<p class="review-action-hint">${escapeHtml(row.admin_note)}</p>` : ''}
+        ${accept || collecting ? `<p class="review-action-hint">${accept ? 'Accept to arrange collection. No blood is counted yet.' : 'Confirm only after the blood has been physically collected.'}</p><p class="review-action-hint">${row.screening?.status === 'ready' ? 'Pre-check completed. Final screening by collection staff still applies.' : row.screening?.status === 'review' ? 'Staff review required: discuss the pre-check privately and clear the donor before collection.' : 'No pre-check is recorded for this older offer. Collection staff must review and clear the donor.'}</p>` : ''}${row.admin_note ? `<p class="review-action-hint">${escapeHtml(row.admin_note)}</p>` : ''}
         <div class="review-record-actions">${primary}${cancellable ? disclosure(cancelLabel, `<form data-action="cancel-offer" data-id="${id}">${note('Reason for cancellation')}<button class="btn ghost sm">Cancel donation</button></form>`) : ''}</div></article>`;
     }
     if (queue === 'batches')
@@ -315,9 +317,9 @@ export function mountAdmin(
       undefined,
       'Offer accepted. Awaiting collection.'
     ],
-    'confirm-offer': (id) => [
+    'confirm-offer': (id, data) => [
       '/blood-donations/' + id + '/confirm',
-      undefined,
+      { screening_reviewed: data?.screening_reviewed === 'on' },
       'Donation receipt recorded.'
     ],
     'cancel-offer': (id, data) => [

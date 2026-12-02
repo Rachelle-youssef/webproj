@@ -60,8 +60,9 @@ class DispenseDTO {
 }
 
 class DonationOfferDTO {
-  constructor({ request_id }) {
+  constructor({ request_id, screening }) {
     this.request_id = request_id ?? null;
+    this.screening = screening;
   }
 }
 
@@ -72,8 +73,9 @@ class InvitationDTO {
 }
 
 class InvitationAnswerDTO {
-  constructor({ accept }) {
+  constructor({ accept, screening }) {
     this.accept = accept;
+    this.screening = screening;
   }
 }
 
@@ -154,6 +156,11 @@ class OpenBloodRequestDTO {
 class DonationDTO {
   constructor(row) {
     this.id = row.id;
+    this.screening = {
+      status: row.screening_status ?? null,
+      checked_at: row.screening_at ?? null,
+      staff_review_required: row.screening_status !== 'ready'
+    };
     this.status = row.status;
     this.can_offer_again =
       row.status === 'cancelled' &&

@@ -1,4 +1,13 @@
 'use strict';
+const SCREENING = {
+  age: 'yes',
+  weight: 'yes',
+  well: 'yes',
+  recent_donation: 'no',
+  travel: 'no',
+  tattoo: 'no',
+  medication: 'no'
+};
 
 const request = require('supertest');
 const { createApp } = require('../src/app');
@@ -420,6 +429,7 @@ describe('cancelling a request', () => {
     const donor = await signIn(app, donorUser);
     const open = await openRequest();
     const offer = await donor.post('/api/v1/blood-donations').set(CSRF).send({
+      screening: SCREENING,
       request_id: open.id
     });
     const res = await hospital

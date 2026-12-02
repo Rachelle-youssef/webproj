@@ -452,24 +452,29 @@ paths:
       tags:
         - blood-donations
       summary: Offer to donate, for a request or to the blood bank (donors)
-      description: Leave out request_id to offer to the blood bank. Only one pending or accepted independent offer per donor. An offer requires separate admin acceptance before physical completion. A donor-withdrawn request offer can be submitted again using the same request_id; its existing record returns to pending and requires a fresh admin decision. Admin-cancelled or declined offers cannot be reopened this way.
+      description: A fresh screening object is required with every offer, including reoffers. Wait answers return 409; other flags mark the offer for staff review. Only the computed outcome and timestamp are stored. Leave out request_id to offer to the blood bank. Only one pending or accepted independent offer per donor. An offer requires separate admin acceptance before physical completion. A donor-withdrawn request offer can be submitted again using the same request_id; its existing record returns to pending and requires a fresh admin decision. Admin-cancelled or declined offers cannot be reopened this way.
       operationId: offerDonation
       security:
         - sessionCookie: []
       parameters:
         - $ref: '#/components/parameters/csrfHeader'
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [screening]
               properties:
+                screening:
+                  $ref: '#/components/schemas/ScreeningAnswers'
                 request_id:
                   type:
                     - integer
                     - 'null'
                   minimum: 1
       responses:
+        '400': { $ref: '#/components/responses/ValidationError' }
         '201':
           description: The offer (status pending).
           content:
@@ -539,7 +544,7 @@ paths:
   /blood-donations/eligibility:
     get:
       tags: [ blood-donations ]
-      summary: Can I donate today? (donors)
+      summary: Check my recorded whole-blood donation waiting period (donors)
       operationId: myEligibility
       security: [ { sessionCookie: [] } ]
       responses:
@@ -555,8 +560,19 @@ paths:
       parameters: [ { $ref: '#/components/parameters/idPath' }, { $ref: '#/components/parameters/csrfHeader' } ]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [ accept ], properties: { accept: { type: boolean } } } } }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accept]
+              properties:
+                accept: { type: boolean }
+                screening: { $ref: '#/components/schemas/ScreeningAnswers' }
+              if:
+                properties: { accept: { const: true } }
+              then: { required: [screening] }
       responses:
+        '400': { $ref: '#/components/responses/ValidationError' }
         '200': { description: 'The donation: pending if accepted, declined otherwise.', content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Donation' } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -599,7 +615,17 @@ paths:
       parameters:
         - $ref: '#/components/parameters/idPath'
         - $ref: '#/components/parameters/csrfHeader'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                screening_reviewed:
+                  type: boolean
+                  description: Must be true for a review flag or a legacy offer without a recorded pre-check; only after collection staff have cleared the donor.
       responses:
+        '400': { $ref: '#/components/responses/ValidationError' }
         '200':
           description: The completed donation.
           content:
@@ -2198,9 +2224,28 @@ components:
         created_at: { type: string, format: date-time }
         can_offer_again: { type: boolean, description: 'A withdrawn offer may be submitted again for a fresh admin decision.' }
         my_response: { type: [ string, 'null' ], enum: [ invited, pending, accepted, completed, declined, cancelled, null ] }
+    ScreeningAnswers:
+      type: object
+      additionalProperties: false
+      description: Fresh self-reported answers for this one offer or invitation acceptance. Not medical clearance. Individual answers are evaluated transiently and are not stored.
+      required: [age, weight, well, recent_donation, travel, tattoo, medication]
+      properties:
+        age: { type: string, enum: [yes, no, unsure], description: 'Aged 18–65?', example: 'yes' }
+        weight: { type: string, enum: [yes, no, unsure], description: 'At least 50 kg?', example: 'yes' }
+        well: { type: string, enum: [yes, no, unsure], description: 'Well today without fever or infection?', example: 'yes' }
+        recent_donation: { type: string, enum: [yes, no, unsure], description: 'Whole blood anywhere within 56 days?', example: 'no' }
+        travel: { type: string, enum: [yes, no, unsure], description: 'Travel outside Lebanon within 12 months or residence in a malaria-risk area?', example: 'no' }
+        tattoo: { type: string, enum: [yes, no, unsure], description: 'Tattoo or piercing within 6 months?', example: 'no' }
+        medication: { type: string, enum: [yes, no, unsure], description: 'Medication or treatment?', example: 'no' }
     Donation:
       type: object
       properties:
+        screening:
+          type: object
+          properties:
+            status: { type: [string, 'null'], enum: [ready, review, null] }
+            checked_at: { type: [string, 'null'], format: date-time }
+            staff_review_required: { type: boolean }
         can_offer_again: { type: boolean, description: Only a donor-withdrawn offer can be submitted again for fresh admin review. }
         id:
           type: integer

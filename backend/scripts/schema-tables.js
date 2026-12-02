@@ -22,4 +22,15 @@ function schemaTables(names) {
     })
     .join('\n\n');
 }
-module.exports = { schemaTables };
+function schemaColumns(table, names) {
+  const lines = schemaTables([table])
+    .split('\n')
+    .map((line) => line.trim());
+  return names.map((name) => {
+    if (!/^[a-z_]+$/.test(name)) throw new Error('Invalid schema column name.');
+    const line = lines.find((line) => line.startsWith(name + ' '));
+    if (!line) throw new Error(`Missing schema column: ${table}.${name}`);
+    return line.replace(/,\s*$/, '');
+  });
+}
+module.exports = { schemaTables, schemaColumns };

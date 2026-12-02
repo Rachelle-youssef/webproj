@@ -45,7 +45,12 @@ async function accept(req, res) {
 }
 
 async function confirm(req, res) {
-  const result = await donationsBLL.confirm(req.user, req.valid.id, req.ip);
+  const result = await donationsBLL.confirm(
+    req.user,
+    req.valid.id,
+    req.ip,
+    req.valid.screening_reviewed
+  );
   ok(res, result);
 }
 

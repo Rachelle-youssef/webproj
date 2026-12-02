@@ -1,4 +1,13 @@
 'use strict';
+const SCREENING = {
+  age: 'yes',
+  weight: 'yes',
+  well: 'yes',
+  recent_donation: 'no',
+  travel: 'no',
+  tattoo: 'no',
+  medication: 'no'
+};
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const db = require('../src/DAL/db');
@@ -36,7 +45,10 @@ async function openRequest() {
   return res.body.data.id;
 }
 async function offer(id) {
-  return donorAgent.post('/api/v1/blood-donations').set(CSRF).send({ request_id: id });
+  return donorAgent
+    .post('/api/v1/blood-donations')
+    .set(CSRF)
+    .send({ request_id: id, screening: SCREENING });
 }
 async function withdrawn(id, accepted = false) {
   const res = await offer(id);
