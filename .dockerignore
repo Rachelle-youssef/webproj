@@ -1,0 +1,10 @@
+**/node_modules
+**/.env
+**/.env.*
+**/.mail-preview
+**/coverage
+.git
+*.zip
+*.log
+# Private test email previews must stay outside the build context.
+**/.mail-preview-test

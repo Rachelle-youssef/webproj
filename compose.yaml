@@ -1,0 +1,33 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: lifelink-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - lifelink_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build: .
+    container_name: lifelink-app
+    ports:
+      - "3000:3000"
+    env_file:
+      - backend/.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_APP_HOSTS: "%"
+      NODE_ENV: development
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  lifelink_data:
