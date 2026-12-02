@@ -98,7 +98,8 @@ const liveUpdates = createLiveUpdates(
     if (!user || passwordUpdatePending) return;
     const previous = unreadUserId === user.id ? unreadCount : null;
     updateUnreadCount(message.count);
-    if (previous !== null && message.count > previous) notificationCenter.announceNewest();
+    if (previous !== null && message.count > previous)
+      notificationCenter.announceNewest();
     window.dispatchEvent(new Event('lifelink:notifications-changed'));
   },
   async () => {
@@ -235,6 +236,42 @@ async function refreshUnreadCount() {
   }
 }
 
+let checkingSession = false;
+async function refreshBrowserSession() {
+  if (
+    document.hidden ||
+    !navigator.onLine ||
+    submitting ||
+    passwordUpdatePending ||
+    checkingSession
+  )
+    return;
+  checkingSession = true;
+  const previous = user;
+  try {
+    let current;
+    try {
+      current = await api('/auth/me');
+    } catch (error) {
+      if (error.status !== 401) return; // A network failure does not mean logout.
+      current = null;
+    }
+    // A login or profile update may have finished while this request was pending.
+    if (user !== previous || submitting || passwordUpdatePending) return;
+    if (current?.id !== previous?.id || current?.role !== previous?.role) {
+      user = current;
+      unreadCount = null;
+      unreadUserId = null;
+      unreadRequest++;
+      startupError = undefined;
+      go(current ? 'overview' : 'login');
+    }
+    await refreshUnreadCount();
+  } finally {
+    checkingSession = false;
+  }
+}
+
 function route() {
   const path = location.hash.slice(2).split('?')[0];
   return routes.includes(path) ? path : 'home';
@@ -252,8 +289,16 @@ function go(path) {
 function authAside(kind) {
   const lines =
     kind === 'register'
-      ? ['Donors find compatible requests near them.', 'Patients and hospitals track every unit received.', 'Admins verify every donation before it counts.']
-      : ['Live request map across Lebanon.', 'Real-time notifications for urgent needs.', 'Every donation reviewed by an admin.'];
+      ? [
+          'Donors find compatible requests near them.',
+          'Patients and hospitals track every unit received.',
+          'Admins verify every donation before it counts.'
+        ]
+      : [
+          'Live request map across Lebanon.',
+          'Real-time notifications for urgent needs.',
+          'Every donation reviewed by an admin.'
+        ];
   return `<aside class="auth-aside" aria-hidden="true">
     <div class="auth-aside-glow"></div>
     <a class="brand" href="#/home" tabindex="-1"><span class="brand-mark"></span><span class="brand-word">LifeLink</span></a>
@@ -347,14 +392,28 @@ function paintNav(current) {
       publicLink('Log in', 'login') +
       `<a class="btn sm nav-cta${current === 'register' ? ' on' : ''}" href="#/register">Join LifeLink</a>`;
   const items = user ? menuFor(user.role) : [];
-  const groups = [...new Set(items.map(item => item.group))];
-  const groupIcons = { Workspace: 'layout', Operations: 'heart-pulse', Inventory: 'package', Governance: 'users', Community: 'map', Give: 'droplet', Care: 'heart-pulse' };
-  const link = item => `<a class="nav-item${current === item.path ? ' on' : ''}" href="#/${item.path}"${current === item.path ? ' aria-current="page"' : ''}>${icon(item.icon, { size: 19 })}<span class="nav-label">${escapeHtml(item.label)}</span>${item.path === 'notifications' ? '<span class="nav-count" data-nav-unread hidden></span>' : ''}</a>`;
-  getElement('#nav').innerHTML = user ? link({path: 'home', label: 'Home', icon: 'layout'}) + groups.map(group => {
-    const members = items.filter(item => item.group === group);
-    if (members.length === 1) return link(members[0]);
-    return `<details class="dock-group${members.some(item => item.path === current) ? ' active' : ''}"><summary>${icon(groupIcons[group], {size: 19})}<span>${escapeHtml(group)}</span></summary><div class="dock-pop">${members.map(link).join('')}</div></details>`;
-  }).join('') : '';
+  const groups = [...new Set(items.map((item) => item.group))];
+  const groupIcons = {
+    Workspace: 'layout',
+    Operations: 'heart-pulse',
+    Inventory: 'package',
+    Governance: 'users',
+    Community: 'map',
+    Give: 'droplet',
+    Care: 'heart-pulse'
+  };
+  const link = (item) =>
+    `<a class="nav-item${current === item.path ? ' on' : ''}" href="#/${item.path}"${current === item.path ? ' aria-current="page"' : ''}>${icon(item.icon, { size: 19 })}<span class="nav-label">${escapeHtml(item.label)}</span>${item.path === 'notifications' ? '<span class="nav-count" data-nav-unread hidden></span>' : ''}</a>`;
+  getElement('#nav').innerHTML = user
+    ? link({ path: 'home', label: 'Home', icon: 'layout' }) +
+      groups
+        .map((group) => {
+          const members = items.filter((item) => item.group === group);
+          if (members.length === 1) return link(members[0]);
+          return `<details class="dock-group${members.some((item) => item.path === current) ? ' active' : ''}"><summary>${icon(groupIcons[group], { size: 19 })}<span>${escapeHtml(group)}</span></summary><div class="dock-pop">${members.map(link).join('')}</div></details>`;
+        })
+        .join('')
+    : '';
   getElement('#who').innerHTML = user
     ? `<button class="icon-btn notification-bell" type="button" data-unread-link data-open-notifications aria-label="Notifications" aria-haspopup="dialog">
          ${icon('bell')}
@@ -527,7 +586,13 @@ function render() {
       );
     } else if (current === 'overview' && user.role === 'admin') {
       dashboard.classList.add('command-page');
-      cleanupPage = mountCommandCenter(dashboard, user, types, escapeHtml, onSessionExpired);
+      cleanupPage = mountCommandCenter(
+        dashboard,
+        user,
+        types,
+        escapeHtml,
+        onSessionExpired
+      );
     } else if (current === 'overview') {
       cleanupPage = mountOverview(dashboard, user, types, escapeHtml, onSessionExpired);
     } else if (current === 'notifications') {
@@ -787,7 +852,10 @@ function paintThemeButton() {
   const dark = effectiveTheme() === 'dark';
   const button = getElement('#theme');
   button.innerHTML = icon(dark ? 'sun' : 'moon', { size: 18 });
-  button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+  button.setAttribute(
+    'aria-label',
+    dark ? 'Switch to light mode' : 'Switch to dark mode'
+  );
 }
 paintThemeButton();
 getElement('#theme').addEventListener('click', () => {
@@ -820,8 +888,11 @@ async function start() {
   }
   window.addEventListener('hashchange', render);
   paintLiveStatus();
-  window.addEventListener('focus', refreshUnreadCount);
-  document.addEventListener('visibilitychange', refreshUnreadCount);
+  // Swagger and other tabs share the cookie, but each page keeps its own UI state.
+  window.addEventListener('focus', refreshBrowserSession);
+  window.addEventListener('pageshow', refreshBrowserSession);
+  document.addEventListener('visibilitychange', refreshBrowserSession);
+  setInterval(refreshBrowserSession, 30000);
   setInterval(() => {
     if (!liveUpdates.connected()) {
       refreshUnreadCount();
@@ -837,15 +908,16 @@ async function start() {
 start();
 
 // Keep only one dock menu open; close on outside click or Escape.
-document.addEventListener('click', event => {
+document.addEventListener('click', (event) => {
   const group = event.target.closest('.dock-group');
-  document.querySelectorAll('.dock-group[open]').forEach(menu => {
+  document.querySelectorAll('.dock-group[open]').forEach((menu) => {
     if (menu !== group || event.target.closest('.dock-pop a')) menu.open = false;
   });
 });
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') document.querySelectorAll('.dock-group[open]').forEach(menu => {
-    menu.open = false;
-    menu.querySelector('summary').focus();
-  });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape')
+    document.querySelectorAll('.dock-group[open]').forEach((menu) => {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    });
 });
