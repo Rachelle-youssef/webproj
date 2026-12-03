@@ -29,7 +29,9 @@ if ! sudo docker compose version >/dev/null 2>&1; then
   sudo curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$ARCH" -o "$PLUGINS/docker-compose"
   sudo chmod +x "$PLUGINS/docker-compose"
 fi
-if ! sudo docker buildx version >/dev/null 2>&1; then
+# Amazon Linux's docker package ships a buildx too old for Compose (needs >= 0.17),
+# so install the current release; /usr/local/lib takes precedence over the distro copy.
+if [ ! -x "$PLUGINS/docker-buildx" ]; then
   BX="$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4)"
   sudo mkdir -p "$PLUGINS"
   sudo curl -fsSL "https://github.com/docker/buildx/releases/download/$BX/buildx-$BX.linux-$GOARCH" -o "$PLUGINS/docker-buildx"
@@ -52,10 +54,11 @@ fi
 cd "$APP_DIR"
 
 # ---- 4. Private settings (created once, never committed) ----
+# FIRST_RUN stays true until the database and admin exist, so a failed first run can be retried.
 FIRST_RUN=false
+[ -f backend/.setup-done ] || FIRST_RUN=true
 if [ ! -f backend/.env ]; then
   [ -n "$ADMIN_EMAIL" ] || { echo "Usage: bash setup-ec2.sh admin@example.com"; exit 1; }
-  FIRST_RUN=true
   TOKEN="$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"
   PUBLIC_IP="$(curl -fsS -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4)"
   DOMAIN="${DOMAIN:-${PUBLIC_IP//./-}.sslip.io}"
@@ -91,6 +94,7 @@ if [ "$FIRST_RUN" = true ]; then
   sudo $COMPOSE run --rm app npm run db:setup
   ADMIN_PASSWORD="$(random 20)"
   sudo $COMPOSE run --rm -e ADMIN_PASSWORD="$ADMIN_PASSWORD" app npm run admin:create
+  touch backend/.setup-done
 fi
 sudo $COMPOSE up -d
 
