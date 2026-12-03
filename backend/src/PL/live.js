@@ -7,6 +7,18 @@ const config = require('../config');
 const { appUrl } = require('../config/email');
 const { sessionMiddleware, readSession } = require('./session');
 
+// The visitor's address. Behind TRUST_PROXY reverse proxies (e.g. Caddy on AWS) the socket
+// address is the proxy's, so read X-Forwarded-For the way Express's req.ip does:
+// the entry TRUST_PROXY hops from the right, which the trusted proxy wrote itself.
+function clientIp(req, socket) {
+  if (!config.trustProxy) return socket.remoteAddress;
+  const hops = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return hops.at(-config.trustProxy) || socket.remoteAddress;
+}
+
 function attachLive(server, { intervalMs = 2000 } = {}) {
   const wss = new WebSocketServer({
     noServer: true,
@@ -35,7 +47,7 @@ function attachLive(server, { intervalMs = 2000 } = {}) {
     const ownOrigin = `${config.isProduction ? 'https' : 'http'}://${req.headers.host}`;
     if (![appUrl, ownOrigin, ...config.corsOrigins].includes(req.headers.origin))
       return reject(socket, '403 Forbidden');
-    const ip = socket.remoteAddress;
+    const ip = clientIp(req, socket);
     const now = Date.now();
     for (const [key, row] of attempts) if (row.until < now) attempts.delete(key);
     const row = attempts.get(ip) || { count: 0, until: now + 60000 };
