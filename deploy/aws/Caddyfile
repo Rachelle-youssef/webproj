@@ -1,0 +1,6 @@
+# Caddy gets a free Let's Encrypt certificate for $DOMAIN and forwards
+# everything (pages, API and WebSockets) to the LifeLink app container.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:3000
+}

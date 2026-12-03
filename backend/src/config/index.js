@@ -78,6 +78,9 @@ const config = {
   isProduction: env === 'production',
   isTest: env === 'test',
   port: integer('PORT', 3000, 1, 65535),
+  // Number of reverse proxies in front of the app (e.g. Caddy on AWS). 0 = none.
+  // Needed in production so Express sees HTTPS and sends the secure session cookie.
+  trustProxy: integer('TRUST_PROXY', 0, 0, 10),
   timeZone: timeZone('APP_TIME_ZONE', 'Asia/Beirut'),
   // decides what "today" is for donation dates
   corsOrigins: origins('CORS_ORIGINS', ''),

@@ -1,0 +1,59 @@
+# Production stack for one AWS EC2 instance: MySQL + LifeLink + Caddy (automatic HTTPS).
+# Run from the repository root:
+#   docker compose -f deploy/aws/compose.aws.yaml --env-file backend/.env up -d --build
+# Only Caddy is reachable from the internet (ports 80/443). MySQL and the app stay private.
+name: lifelink
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_ROOT_HOST: "%"
+    command: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]
+    volumes:
+      - lifelink_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: ../..
+    restart: unless-stopped
+    env_file:
+      - ../../backend/.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_APP_HOSTS: "%"
+      NODE_ENV: production
+      TRUST_PROXY: 1
+    expose:
+      - "3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  lifelink_data:
+  caddy_data:
+  caddy_config:

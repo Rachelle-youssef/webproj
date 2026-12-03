@@ -32,6 +32,9 @@ const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
 function createApp() {
   const app = express();
+  if (config.trustProxy) {
+    app.set('trust proxy', config.trustProxy);
+  }
   if (!config.isTest) {
     app.use(requestLogger);
   }
